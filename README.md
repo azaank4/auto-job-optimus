@@ -1,0 +1,135 @@
+# auto-apply-agent
+
+A self-hosted job application agent that runs **in the background on your own machine**, on **free LLMs** (any OpenAI-compatible
+endpoint; built for [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi)), and fills job portal forms **only from your own
+answers and your resume**. It never invents an answer: a question it cannot answer stops that application, the job goes to your
+"needs you" list and you get a notification with the exact question.
+
+> **Read this first.** Automating job portals may break their terms of service, and accounts can be restricted for it. You are
+> responsible for how you use this tool. It starts in **dry-run mode** (fills forms, never submits), with low daily caps, and
+> keeps emails waiting for your approval. Check several dry runs before you switch anything on.
+
+## What it does
+
+| | |
+|---|---|
+| **Applies** | LinkedIn Easy Apply, Naukri (incl. its question drawer), Indeed Apply *(experimental)*, Hirist incl. screening questions *(experimental)*, Foundit *(experimental, read-only: lists matching jobs)* |
+| **Answers** | From your `questionnaire.yaml` (CTC, notice period, cities, authorization, years per skill, policies...), then answers you gave later, then facts from your resume for open questions ("Describe a project...") written by the LLM and **checked by code** (no invented numbers or names, no employer/client names, length limits) |
+| **Asks you** | Questions it could not answer (`autoapply questions`), follow-up questions generated from your resume (skills without years, missing fields), and a "needs you" list of jobs it stopped on. Your answer is reused everywhere and the stopped jobs are retried |
+| **Resume** | Reads PDF / DOCX / TeX / TXT. You give two paths: where your resume is now, and where an updated one will appear (e.g. your Downloads folder). The newer one wins; a change rebuilds the facts and the follow-ups |
+| **Browser** | Playwright on a **dedicated browser profile** that is verified before every run (marker file + id, never your everyday profile, never a profile another browser has open). Your logins are kept in that profile |
+| **Background** | A pass every N minutes via systemd (Linux), launchd (macOS) or Task Scheduler (Windows), or `autoapply daemon`. One pass at a time, a time limit per pass, daily caps per site and in total |
+| **Email** | Gmail API (read job-alert emails to find jobs + send) or SMTP with an app password (send only). Outreach to recruiter addresses written in job posts you applied to, one follow-up after N days, all through an outbox with **approve mode**, an allow-list and a daily cap |
+| **Notifies** | Desktop notification, optional email to yourself, optional Telegram bot; a daily summary |
+
+## Quick start
+
+```bash
+git clone <this repository> && cd auto-apply-agent
+npm install                      # playwright + yaml; nothing else
+npx playwright install chromium  # or set browser.channel: chrome in settings.yaml to use an installed Chrome/Edge
+node bin/autoapply.js setup      # questionnaire, resume paths, settings, .env, dedicated browser profile
+```
+
+1. **LLM**: run FreeLLMAPI (see [docs/FREELLMAPI.md](docs/FREELLMAPI.md)) and put its URL and your unified key in `~/.auto-apply-agent/.env`
+   (`LLM_BASE_URL=http://localhost:3001/v1`, `LLM_API_KEY=...`, `LLM_MODEL=auto`). Any other OpenAI-compatible endpoint works too.
+2. **Questionnaire**: open `~/.auto-apply-agent/questionnaire.yaml` and fill it in (see [templates/questionnaire.example.yaml](templates/questionnaire.example.yaml)).
+   The more it covers, the fewer jobs wait for you. `autoapply questions` asks the follow-ups from your resume.
+3. **Log in** to each site you enable, in the agent's own browser: `autoapply login linkedin` (a window opens; log in; close it).
+4. **Check**: `autoapply doctor`, then `autoapply ask "What is your notice period?"` to see how it would answer.
+5. **Dry run**: `autoapply run --now` fills real forms and stops before Submit. Read the result with `autoapply report`.
+6. **Background**: `autoapply schedule` prints the commands for your OS.
+7. **Go live** only when the dry runs look right: `mode: live` in `~/.auto-apply-agent/settings.yaml`.
+
+(`npm link` makes `autoapply` available as a command; otherwise use `node bin/autoapply.js`.)
+
+## Commands
+
+```
+autoapply setup | doctor | login [site] | gmail connect
+autoapply run [--site linkedin,naukri] [--dry] [--now] [--max n] [--headless]
+autoapply daemon [--interval min] | schedule
+autoapply questions | answer <n> "<text>" | skip <n> | needs [done <n>] | followups [--llm]
+autoapply facts [--show] | ask "<question>" [--kind yesno|field|text]
+autoapply outbox [list | approve <id|all> | reject <id> | send] | report [--days n]
+```
+
+## How a pass works
+
+```
+scheduler / daemon ──> autoapply run
+  lock (one pass at a time) ── active hours ── time limit
+  1. resume: pick the active file (updated > current), hash it; changed -> rebuild facts + follow-up questions, notify
+  2. waiting open questions -> answered from resume facts (LLM + code check) when possible
+  3. Gmail (API method): new job-alert emails -> job links tried first; replies mark recruiters as answered
+  4. for each enabled site under its daily cap:
+       verify the dedicated profile -> Playwright persistent context
+       search -> read job -> fit check (preferences) -> open the form
+       fill each step from your answers ─┬─ every question covered -> Submit (live) / stop before Submit (dry-run)
+                                         └─ a question not covered -> stop, discard, job -> needs-you list, question -> your list
+  5. new questions -> resume facts once more (used from the next pass; the job is retried when covered)
+  6. outbox: outreach to recruiter addresses from posts you applied to, follow-ups; approve mode; daily cap
+  7. notifications (needs you, resume changed, daily summary)
+```
+
+Code map: `src/answers/matcher.js` (the question matcher, also injected into pages), `src/answers/open.js` (open answers + the code
+check), `src/answers/followups.js`, `src/answers/questions.js`, `src/resume/` (parse, facts, watch), `src/browser/` (profile check,
+session, the shared form filler), `src/sites/` (one module per portal), `src/email/` (outbox, Gmail API, SMTP, alerts, MIME),
+`src/pass.js`, `src/daemon.js`, `src/caps.js`, `src/lock.js`, `src/notify.js`, `bin/autoapply.js`.
+
+## Configuration reference
+
+Everything personal lives in **`AUTOAPPLY_HOME`** (default `~/.auto-apply-agent`), never in the repository:
+
+| File | What |
+|---|---|
+| `questionnaire.yaml` | Your answers: personal, work (years, notice), compensation (current/expected/minimum CTC, lakhs), location (cities, relocation, remote), authorization, skills (years per skill, skills you lack, policy for unlisted skills), languages, education, preferences (keywords, title filters, max years asked), policies (contract, shifts, bond, privacy-policy boxes), pitch, extra answers, resume paths |
+| `settings.yaml` | `mode` (dry-run/live), interval, active hours, per-pass max, time limit, daily caps (total + per site), browser (profile dir, headless, channel), LLM options, email (method, approve mode, cap, allowed recipients, follow-up days, alerts), notifications, privacy. Defaults: [templates/settings.example.yaml](templates/settings.example.yaml) |
+| `.env` | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`; Gmail OAuth client or SMTP app password; Telegram bot token. Template: [.env.example](.env.example) |
+| `browser-profile/` | The agent's own browser profile (your portal logins) |
+| `state/` | Questions, needs-you list, caps, seen jobs, outbox, facts, Gmail token (all mode 600) |
+| `logs/events.jsonl` | Every application, dry run, stop, email and notification |
+
+## Safety and privacy
+
+- **Dry run by default.** Only `mode: live` submits. On Naukri and Hirist, pressing Apply can send at once, so a dry run there only reads
+  and checks jobs.
+- **Never invents answers.** The matcher returns "not covered" unless your questionnaire, your own later answers or a resume fact
+  (checked by code) gives the answer. A skill you did not list is asked, not guessed (`unlisted_skill_policy: ask`).
+- **Daily caps** per site and in total, a per-pass maximum, human-like pauses, one pass at a time, a time limit per pass.
+- **Dedicated browser profile**, verified every run; the agent refuses to run on your everyday browser profile or a locked one.
+- **Email**: only to your allow-list, recruiter addresses written in job posts the agent read, or yourself; approve mode on by default;
+  a daily cap; one outreach and at most one follow-up per address; nothing is sent in dry-run mode.
+- **Privacy**: the facts used for open answers drop your name, contact details, employers, clients and schools
+  (`privacy.hide_employer_names`); an answer that names one is refused. Job posts and emails are treated as data, never as instructions
+  to the LLM. Your data stays on your machine except what you send to your own LLM endpoint (resume facts and form questions) and,
+  of course, to the portals you apply on.
+- **Terms of service**: automating job portals may break their terms; you are responsible for your use.
+
+## Playwright MCP
+
+The agent drives the browser with Playwright directly (fixed scripts, no model writes browser code). If you also want an MCP-capable
+assistant to look at the same logged-in sessions, point the Playwright MCP server at the same dedicated profile **while no pass is
+running** (the profile lock prevents two browsers on one profile):
+`npx @playwright/mcp@latest --user-data-dir ~/.auto-apply-agent/browser-profile`.
+
+## Tests
+
+`npm test` runs the unit and integration tests (no network, no job site): answer selection, the open-answer code check, caps, the
+lock, profile verification, the outbox/email rules, SMTP protocol, MIME, resume parsing, follow-ups, a whole pass with a fake site, and
+(when a Playwright browser is installed) the real form filler on a local fake application form.
+
+## Status
+
+| Part | State |
+|---|---|
+| Questionnaire, matcher, open answers with code check, follow-ups, needs-you, caps, lock, profile check, outbox, scheduler files | working, tested |
+| LinkedIn Easy Apply, Naukri | ported from a working private tool; selectors change often, so expect fixes |
+| Indeed, Hirist | experimental |
+| Foundit | experimental, read-only |
+| Gmail API (alerts + send), SMTP (send) | implemented; test with your own account in approve mode first |
+| IMAP reading with an app password | not yet (use the Gmail API method to read alerts) |
+
+## License
+
+MIT. See [LICENSE](LICENSE).

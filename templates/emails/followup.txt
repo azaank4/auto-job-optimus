@@ -1,0 +1,8 @@
+Subject: Re: {{subject}}
+
+Hi,
+
+Following up on my email from last week about the {{title}} role. I am still very interested and happy to share anything else you need.
+
+Thanks,
+{{name}}

@@ -1,0 +1,23 @@
+{
+  "name": "auto-apply-agent",
+  "version": "0.1.0",
+  "description": "A self-hosted job application agent that runs in the background on free LLMs (any OpenAI-compatible endpoint, e.g. FreeLLMAPI), fills job portal forms from your own answers and resume, and never invents an answer.",
+  "license": "MIT",
+  "private": true,
+  "bin": {
+    "autoapply": "bin/autoapply.js"
+  },
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test",
+    "setup": "node bin/autoapply.js setup",
+    "doctor": "node bin/autoapply.js doctor"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "playwright": "^1.65.1",
+    "yaml": "^2.9.1"
+  }
+}

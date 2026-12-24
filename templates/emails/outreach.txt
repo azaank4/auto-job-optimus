@@ -1,0 +1,11 @@
+Subject: Application for {{title}} - {{name}}
+
+Hi,
+
+I came across the {{title}} role at {{company}} and would like to be considered for it. {{pitch}}
+
+My resume is attached. I am happy to share anything else you need.
+
+Thanks,
+{{name}}
+{{phone}}

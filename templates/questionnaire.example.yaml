@@ -1,0 +1,120 @@
+# auto-apply-agent questionnaire
+# ---------------------------------------------------------------------------------------------------------------
+# Every answer the agent types into a job portal comes from THIS file, from answers you give later
+# (`autoapply questions`), or from facts in your resume. Nothing is invented: a question this file does not
+# cover stops that application, the job goes to your "needs you" list and you get a notification.
+#
+# Leave a field empty (or delete it) when you do not want the agent to answer it: questions about it will
+# then always come to you. `autoapply setup` asks these questions interactively and writes this file.
+# The values below are EXAMPLES for a fictional person. Replace them all.
+# ---------------------------------------------------------------------------------------------------------------
+
+personal:
+  first_name: Sam
+  last_name: Example
+  email: sam.example@example.com          # the address portals and recruiters see
+  phone: "9000000000"                      # without the country code
+  phone_country_code: "+91"
+  city: Pune
+  state: Maharashtra
+  country: India
+  linkedin: https://www.linkedin.com/in/sam-example
+  github: https://github.com/sam-example
+  portfolio: ""                            # personal site, optional
+  gender: ""                               # optional: leave empty to always be asked
+  date_of_birth: ""                        # optional, YYYY-MM-DD
+  citizenship: Indian
+  passport_country: India
+
+work:
+  currently_employed: true
+  current_title: Software Engineer
+  current_company: Example Corp            # never written into free-text answers when privacy.hide_employer_names is on
+  previous_companies: []                   # also kept out of free-text answers
+  total_years: 3                           # total professional experience, in years
+  full_time_years: 2.5                     # excluding internships
+  notice_period_days: 30
+  serving_notice: false                    # already serving your notice?
+  immediate_joiner: false
+  last_working_day: ""                     # YYYY-MM-DD, only if serving notice
+
+compensation:
+  currency: INR
+  current_ctc: 900000                      # yearly, in the currency above
+  expected_ctc: 1400000                    # yearly
+  minimum_ctc: 1200000                     # yearly; only used when a form asks for your minimum
+  minimum_monthly_in_hand: ""              # optional
+  use_lakhs: true                          # answer "in lakhs / LPA" questions as lakhs (9 instead of 900000)
+  negotiable: true
+
+location:
+  ok_cities: [Pune, Bengaluru, Mumbai, Hyderabad]   # cities you will work in
+  open_to_relocate: true                   # relocation to cities NOT in the list above: true / false / empty = ask me
+  remote_ok: true
+  hybrid_ok: true
+  onsite_ok: true
+  in_person_interview_ok: true
+
+authorization:
+  authorized_countries: [India]            # countries you can legally work in without sponsorship
+  needs_sponsorship: false                 # for jobs in the countries above
+
+skills:
+  # years of hands-on experience per skill (the names are matched inside form questions, case-insensitive)
+  years:
+    python: 3
+    javascript: 2
+    sql: 2
+    docker: 1
+    aws: 1
+  # skills you do NOT have: "Do you have experience with X?" -> No, "years of X" -> 0
+  none: [golang, kotlin]
+  # a skill that is in neither list: "ask" (the application waits for you; recommended) or "zero" (answer No / 0)
+  unlisted_skill_policy: ask
+  languages:
+    english: fluent
+    hindi: fluent
+
+education:
+  highest: "B.Tech in Computer Science"
+  graduation_year: 2022
+
+preferences:
+  roles: [software engineer, backend engineer, python developer]   # what you are looking for (used for search)
+  search_keywords: [python developer, backend engineer]           # portal search terms
+  search_location: India
+  title_must_match: [engineer, developer]                          # a job title needs one of these words
+  title_exclude: [senior, lead, principal, manager, staff, director, intern]
+  max_years_required: 4                                            # skip jobs that ask for more years than this
+  sites: [linkedin, naukri]                                        # where to apply (see settings.yaml for caps)
+
+policies:
+  contract_ok: true
+  internship_ok: false
+  shifts_ok: false                         # night / rotational shifts
+  bond_ok: false                           # service agreement / one-year bond
+  accept_privacy_policies: true            # tick "I have read the privacy policy" boxes on application forms
+  applied_before: false                    # "Have you applied to us before?" (false = always No)
+  over_18: true
+  ai_coding_tools_ok: true
+  work_from_home_setup: true               # own laptop + internet for remote work
+
+# A short paragraph used for "cover letter / why are you interested / summary" boxes. Leave empty to be asked.
+pitch: >-
+  I am a backend engineer with 3 years of Python experience building APIs and data pipelines. I enjoy
+  owning features end to end and would welcome the chance to contribute to your team.
+
+# Answers to exact questions you already know portals ask. The question text is matched loosely
+# (case, punctuation and extra spaces do not matter).
+extra_answers:
+  "Are you comfortable working from our office 3 days a week?": "Yes"
+
+resume:
+  # The resume the agent reads facts from and uploads when a portal asks for a file.
+  # current_path: where your resume is stored today. updated_path: where you will drop a newer version
+  # (for example your Downloads folder). When updated_path exists and is newer, it wins; both are watched
+  # for changes and the facts are rebuilt automatically.
+  current_path: ~/Documents/resume.pdf
+  updated_path: ~/Downloads/resume-updated.pdf
+  # the name of the resume you uploaded to LinkedIn (picked in Easy Apply when several are saved)
+  linkedin_resume_name: ""

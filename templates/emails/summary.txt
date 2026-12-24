@@ -1,0 +1,3 @@
+Subject: auto-apply-agent: {{day}} summary
+
+{{body}}

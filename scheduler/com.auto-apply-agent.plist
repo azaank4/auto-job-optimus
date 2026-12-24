@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.auto-apply-agent</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@NODE@</string>
+    <string>@CLI@</string>
+    <string>run</string>
+  </array>
+  <key>StartInterval</key><integer>@SECONDS@</integer>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>StandardOutPath</key><string>@HOME@/Library/Logs/auto-apply-agent.log</string>
+  <key>StandardErrorPath</key><string>@HOME@/Library/Logs/auto-apply-agent.log</string>
+</dict>
+</plist>

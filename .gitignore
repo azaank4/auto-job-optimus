@@ -1,0 +1,7 @@
+node_modules/
+.env
+*.local.*
+workspace/
+.auto-apply-agent/
+test/.tmp*/
+*.log

@@ -1,0 +1,11 @@
+[Unit]
+Description=auto-apply-agent: one job application pass
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=@NODE@ @CLI@ run
+# a pass stops itself at its time limit; this is the outer safety net
+TimeoutStartSec=40min
+Nice=10
+MemoryMax=1500M

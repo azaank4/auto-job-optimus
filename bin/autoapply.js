@@ -1,0 +1,203 @@
+#!/usr/bin/env node
+'use strict';
+// auto-apply-agent command line. `autoapply help` lists the commands.
+const fs = require('fs'), path = require('path'), readline = require('readline');
+require('../src/env').load();
+const paths = require('../src/paths'), config = require('../src/config'), store = require('../src/store');
+
+const HELP = `auto-apply-agent: background job applications on free LLMs, from your own answers.
+
+Setup
+  autoapply setup                 interactive setup: questionnaire, resume paths, settings, .env, browser profile
+  autoapply login [site]          open the agent's own browser profile to log in to a site (linkedin, naukri, indeed, hirist, foundit)
+  autoapply gmail connect         connect Gmail (Gmail API, OAuth on this machine)
+  autoapply doctor                check everything: questionnaire, resume, LLM endpoint, browser, profile, email
+
+Running
+  autoapply run [--site s] [--dry] [--now] [--max n] [--headless]   one pass now (dry-run unless settings say live)
+  autoapply daemon [--interval min]                                 keep running passes every N minutes (foreground)
+  autoapply schedule                                                how to run it in the background on this OS
+
+You
+  autoapply questions             answer the questions that stopped applications (and follow-ups from your resume)
+  autoapply answer <n> "<text>"   answer question n;  autoapply skip <n>  never ask it again
+  autoapply needs [done <n>]      jobs that need you (apply-later list)
+  autoapply followups [--llm]     generate follow-up questions from your resume
+  autoapply facts [--show]        rebuild the facts from your resume (counts only, --show prints them)
+  autoapply ask "<question>" [--kind yesno|field|text]   how the agent would answer a form question (nothing is sent)
+  autoapply outbox [list|approve <id|all>|reject <id>|send]         emails waiting for your approval
+  autoapply report [--days n]     what happened (applications, dry runs, needs-you, emails)
+`;
+
+const argv = process.argv.slice(2), cmd = argv[0] || 'help';
+const flag = n => argv.includes('--' + n), opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
+const out = s => process.stdout.write(s + '\n');
+
+function ask(rl, q, dflt) {
+  return new Promise(res => rl.question(`${q}${dflt != null && dflt !== '' ? ` [${dflt}]` : ''}: `, a => res(a.trim() === '' ? (dflt == null ? '' : String(dflt)) : a.trim())));
+}
+
+async function setup() {
+  const YAML = require('yaml'), home = paths.home();
+  fs.mkdirSync(home, { recursive: true, mode: 0o700 });
+  const qf = paths.questionnaire(), sf = paths.settings(), ef = paths.env();
+  if (!fs.existsSync(sf)) fs.copyFileSync(path.join(paths.REPO, 'templates', 'settings.example.yaml'), sf);
+  if (!fs.existsSync(ef)) { fs.copyFileSync(path.join(paths.REPO, '.env.example'), ef); fs.chmodSync(ef, 0o600); }
+  const doc = YAML.parseDocument(fs.readFileSync(fs.existsSync(qf) ? qf : path.join(paths.REPO, 'templates', 'questionnaire.example.yaml'), 'utf8'));
+  out(`Setting up in ${home}\nPress Enter to keep the value shown in [brackets]. Leave a field empty to always be asked about it.\n`);
+  if (!flag('yes')) {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    const g = k => { const v = doc.getIn(k.split('.')); return v == null ? '' : YAML.isSeq(v) ? v.toJSON().join(', ') : String(v); };
+    const set = (k, v, kind) => {
+      const parts = k.split('.');
+      if (kind === 'list') doc.setIn(parts, String(v).split(',').map(s => s.trim()).filter(Boolean));
+      else if (kind === 'num') doc.setIn(parts, v === '' ? '' : +v);
+      else if (kind === 'bool') doc.setIn(parts, /^(y|yes|true)$/i.test(v) ? true : /^(n|no|false)$/i.test(v) ? false : '');
+      else doc.setIn(parts, v);
+    };
+    const Qs = [
+      ['personal.first_name', 'First name'], ['personal.last_name', 'Last name'], ['personal.email', 'Email address portals should see'],
+      ['personal.phone_country_code', 'Phone country code'], ['personal.phone', 'Phone number (without country code)'],
+      ['personal.city', 'City you live in'], ['personal.state', 'State / region'], ['personal.country', 'Country'],
+      ['personal.linkedin', 'LinkedIn profile URL'], ['personal.github', 'GitHub URL (optional)'],
+      ['work.current_title', 'Current job title'], ['work.current_company', 'Current company (kept out of free-text answers)'],
+      ['work.total_years', 'Total years of professional experience', 'num'], ['work.notice_period_days', 'Notice period in days', 'num'],
+      ['work.serving_notice', 'Already serving notice? (yes/no)', 'bool'], ['work.immediate_joiner', 'Can you join immediately? (yes/no)', 'bool'],
+      ['compensation.currency', 'Currency (e.g. INR, USD)'], ['compensation.current_ctc', 'Current yearly CTC (number)', 'num'],
+      ['compensation.expected_ctc', 'Expected yearly CTC (number)', 'num'], ['compensation.minimum_ctc', 'Minimum yearly CTC you accept (number, optional)', 'num'],
+      ['location.ok_cities', 'Cities you will work in (comma separated)', 'list'], ['location.open_to_relocate', 'Open to relocate elsewhere? (yes/no/empty = ask me)', 'bool'],
+      ['location.remote_ok', 'Remote OK? (yes/no)', 'bool'], ['authorization.authorized_countries', 'Countries you may work in without sponsorship (comma separated)', 'list'],
+      ['education.highest', 'Highest degree (e.g. B.Tech in Computer Science)'],
+      ['preferences.search_keywords', 'Job search keywords (comma separated)', 'list'], ['preferences.title_exclude', 'Skip titles with these words (comma separated)', 'list'],
+      ['preferences.max_years_required', 'Skip jobs asking for more years than', 'num'],
+      ['resume.current_path', 'Where is your CURRENT resume stored? (full path: PDF, DOCX, TeX or TXT)'],
+      ['resume.updated_path', 'Where will you put an UPDATED resume? (e.g. ~/Downloads/resume.pdf; it wins when newer)'],
+    ];
+    for (const [k, label, kind] of Qs) set(k, await ask(rl, label, g(k)), kind);
+    rl.close();
+  }
+  fs.writeFileSync(qf, String(doc), { mode: 0o600 });
+  out(`\nQuestionnaire saved: ${qf}\nOpen it to add skills (skills.years), policies and extra answers: the more it covers, the fewer jobs wait for you.`);
+  const s = config.settings(), prof = require('../src/browser/profile').create(s.browser.profile_dir);
+  out(`Browser profile (dedicated to this agent): ${prof.dir}`);
+  const Qn = config.questionnaire(), w = require('../src/resume/watch').check(Qn);
+  if (w.active) {
+    const { parseFile } = require('../src/resume/parse'), fu = require('../src/answers/followups');
+    try { const t = parseFile(w.active.file).text; const n = fu.save(fu.generate(t, Qn)); out(`Resume found (${w.active.which}, ${t.length} characters). ${n} follow-up question(s) from it: run \`autoapply questions\`.`); }
+    catch (e) { out('Resume found but could not be read: ' + e.message); }
+  } else out('No resume found yet at the paths given: set resume.current_path in the questionnaire.');
+  out(`\nNext:\n  1. put your FreeLLMAPI base URL and key in ${ef} (see docs/FREELLMAPI.md)\n  2. autoapply login linkedin   (and any other site you enabled in ${sf})\n  3. autoapply doctor\n  4. autoapply run --now        (a dry run: fills forms, never submits)\n  5. autoapply schedule         (run it in the background)`);
+}
+
+async function doctor() {
+  const ok = (b, s) => out(`${b ? 'OK  ' : 'FIX '} ${s}`);
+  const s = config.settings(), Qn = config.questionnaire();
+  ok(+process.versions.node.split('.')[0] >= 20, `Node.js ${process.versions.node} (20+ needed)`);
+  ok(!!Qn, `questionnaire: ${paths.questionnaire()}`);
+  if (Qn) { const m = config.missing(Qn); ok(!m.length, m.length ? `questionnaire is missing: ${m.map(x => x.field).join(', ')}` : 'questionnaire has every required field'); }
+  const w = Qn ? require('../src/resume/watch').active(Qn) : null;
+  ok(!!w, w ? `resume: ${w.file} (${w.which})` : 'resume: not found at resume.current_path / resume.updated_path');
+  if (w) { try { const t = require('../src/resume/parse').parseFile(w.file).text; ok(t.length > 200, `resume text: ${t.length} characters`); } catch (e) { ok(false, 'resume unreadable: ' + e.message); } }
+  const llm = require('../src/llm');
+  if (!llm.configured()) ok(false, 'LLM: LLM_BASE_URL not set in .env (open answers and LLM follow-ups are off)');
+  else if (/^replace-|^$/.test(llm.conf().key)) ok(false, `LLM: set LLM_API_KEY in ${paths.env()} (your FreeLLMAPI unified key)`);
+  else { try { const p = await llm.ping({ timeoutMs: 30000 }); ok(true, `LLM: ${llm.conf().base} answered in ${p.ms} ms (model ${llm.conf().model})`); } catch (e) { ok(false, 'LLM: ' + e.message); } }
+  try { const { chromium } = require('playwright'); const exe = s.browser.channel ? s.browser.channel : chromium.executablePath(); ok(!!s.browser.channel || fs.existsSync(exe), `browser: ${s.browser.channel || exe}${!s.browser.channel && !fs.existsSync(exe) ? ' (run: npx playwright install chromium)' : ''}`); }
+  catch (e) { ok(false, 'playwright: ' + e.message + ' (run npm install)'); }
+  try { const p = require('../src/browser/profile').verify(s.browser.profile_dir); ok(true, `browser profile: ${p.dir} (verified, id ${p.id.slice(0, 8)}…)`); } catch (e) { ok(false, 'browser profile: ' + e.message); }
+  const en = Object.entries(s.sites).filter(([, v]) => v.enabled).map(([k, v]) => `${k} (cap ${v.daily_cap})`);
+  ok(en.length > 0, `sites enabled: ${en.join(', ') || 'none'}; total cap ${s.daily_total_cap}/day; mode: ${s.mode}`);
+  if (s.email.method === 'gmail-api') { const g = require('../src/email/gmail-api'); if (!g.connected()) ok(false, 'email: Gmail not connected (autoapply gmail connect)'); else { try { ok(true, 'email: Gmail API as ' + (await g.profile()).emailAddress); } catch (e) { ok(false, 'email: ' + e.message); } } }
+  else if (s.email.method === 'smtp') { try { require('../src/email/smtp').conf(); ok(true, 'email: SMTP (send only) configured'); } catch (e) { ok(false, 'email: ' + e.message); } }
+  else ok(true, 'email: off (settings.email.method: none)');
+}
+
+async function login() {
+  const site = argv[1] && !argv[1].startsWith('--') ? argv[1] : 'linkedin', S = require('../src/sites').get(site);
+  if (!S) throw Error('unknown site: ' + site);
+  const s = config.settings(), { Session } = require('../src/browser/session');
+  const ses = await new Session(s).open({ headless: false }), p = await ses.tab(S.host);
+  await p.goto(S.loginUrl, { waitUntil: 'domcontentloaded' }).catch(() => { });
+  out(`Log in to ${site} in the browser window that opened (the agent's own profile). Close the window when you are done.`);
+  await new Promise(res => { ses.ctx.on('close', res); });
+  out('Saved. The next passes reuse this login.');
+}
+
+async function questions() {
+  const Q = require('../src/answers/questions');
+  const list = Q.pending();
+  if (!list.length) return out('No questions are waiting for you.');
+  if (flag('list') || !process.stdin.isTTY) { list.forEach((e, i) => out(`${i + 1}. [${e.source === 'resume' ? 'from your resume' : `stopped ${e.count} job(s)`}] ${e.q}`)); return out('\nAnswer with: autoapply answer <n> "<text>"   (or skip <n>)'); }
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  out('Answer each question (Enter = later, "-" = never ask again). Yes/no questions: answer yes or no.\n');
+  for (const e of list) {
+    const jobs = (e.jobs || []).map(j => `${j.site} ${j.company} ${j.title}`.trim()).slice(0, 2).join('; ');
+    const a = await ask(rl, `${e.q}${jobs ? `\n  (stopped: ${jobs})` : ''}\n  >`);
+    if (a === '-') Q.answer(e.key, '', { skip: true }); else if (a) Q.answer(e.key, a);
+  }
+  rl.close(); out('Saved. The stopped jobs are retried by the next passes when your answers cover them.');
+}
+
+async function main() {
+  switch (cmd) {
+    case 'setup': return setup();
+    case 'doctor': return doctor();
+    case 'login': return login();
+    case 'gmail': { if (argv[1] !== 'connect') return out('usage: autoapply gmail connect'); const who = await require('../src/email/gmail-api').connect(); return out('Gmail connected: ' + who); }
+    case 'run': {
+      const r = await require('../src/pass').run({ sites: opt('site') ? opt('site').split(',') : null, dry: flag('dry'), now: flag('now'), max: opt('max'), headless: flag('headless') ? true : undefined });
+      return out(JSON.stringify(r, null, 2));
+    }
+    case 'daemon': return require('../src/daemon').loop({ intervalMin: +opt('interval', 0) || undefined });
+    case 'schedule': return out(require('../src/daemon').instructions());
+    case 'questions': return questions();
+    case 'answer': { const r = require('../src/answers/questions').answer(argv[1], argv.slice(2).join(' ')); return out(`Saved: ${r.q} = ${r.answer}`); }
+    case 'skip': { const r = require('../src/answers/questions').answer(argv[1], '', { skip: true }); return out(`Will not ask again: ${r.q}`); }
+    case 'needs': {
+      const N = require('../src/needs-you'), l = N.list();
+      if (argv[1] === 'done') { const x = l[+argv[2] - 1]; if (!x) throw Error('no item with that number'); N.done(x.url); return out('Removed: ' + x.url); }
+      if (!l.length) return out('Nothing needs you.');
+      return l.forEach((x, i) => out(`${i + 1}. ${x.site}: ${x.company} ${x.title}\n   ${x.why}\n   ${x.url}`));
+    }
+    case 'followups': {
+      const Qn = config.questionnaire(), w = require('../src/resume/watch').active(Qn); if (!w) throw Error('no resume found');
+      const fu = require('../src/answers/followups'), t = require('../src/resume/parse').parseFile(w.file).text;
+      let list = fu.generate(t, Qn);
+      if (flag('llm')) { const F = require('../src/resume/facts').load(w.file, config.toAnswers(Qn)); list = list.concat(await fu.llmQuestions(F && F.facts, Qn)); }
+      return out(`${fu.save(list)} new question(s). Run: autoapply questions`);
+    }
+    case 'facts': {
+      const s = config.settings(), Qn = config.questionnaire(), w = require('../src/resume/watch').active(Qn); if (!w) throw Error('no resume found');
+      const F = require('../src/resume/facts').load(w.file, config.toAnswers(Qn), { hide: s.privacy.hide_employer_names !== false, force: true });
+      return out(flag('show') ? F.facts : `facts rebuilt from ${w.file}: ${F.facts.split('\n').length} lines, ${F.deny.length} names kept out of answers (--show prints the facts)`);
+    }
+    case 'ask': {
+      const q = argv[1]; if (!q) throw Error('usage: autoapply ask "<question>" [--kind yesno|field|text]');
+      const kind = opt('kind', 'field'), { answers } = require('../src/pass'), A = answers(config.questionnaire() || {});
+      const a = require('../src/answers/matcher').makeAnswer(A);
+      const v = kind === 'yesno' ? a(q, 'yesno') : a.text(q, kind === 'text');
+      if (v != null) return out(`From your answers: ${v}`);
+      const s = config.settings(), w = require('../src/resume/watch').active(config.questionnaire());
+      const F = w ? require('../src/resume/facts').load(w.file, A, { hide: s.privacy.hide_employer_names !== false }) : null;
+      const r = await require('../src/answers/open').answerQuestion(q, { kind, facts: F, maxLen: +s.llm.max_answer_chars || 450 });
+      return out(r.answer ? `From your resume facts (checked): ${r.answer}` : `Not covered: the application would stop and ask you. (${r.why.join('; ')})`);
+    }
+    case 'outbox': {
+      const ob = require('../src/email/outbox'), sub = argv[1] || 'list';
+      if (sub === 'approve') return out(`${ob.approve(argv[2] || 'all')} approved`);
+      if (sub === 'reject') return out(`${ob.reject(argv[2])} rejected`);
+      if (sub === 'send') { const s = config.settings(), send = require('../src/email').sender(s, config.questionnaire()); if (!send) throw Error('settings.email.method is none'); return out(JSON.stringify(await ob.flush(s, send), null, 2)); }
+      const l = ob.all().filter(x => x.status !== 'sent' && x.status !== 'rejected');
+      if (!l.length) return out('The outbox is empty.');
+      return l.forEach(x => out(`[${x.id}] ${x.status.toUpperCase()} ${x.kind} to ${x.to} (${x.why})\n  Subject: ${x.subject}\n  ${x.text.replace(/\n/g, '\n  ')}${x.attach ? '\n  Attachment: ' + path.basename(x.attach) : ''}\n`));
+    }
+    case 'report': {
+      const ev = store.events({ days: +opt('days', 1) }), by = {};
+      for (const e of ev) by[e.kind] = (by[e.kind] || 0) + 1;
+      out(`Last ${opt('days', 1)} day(s): ${Object.entries(by).map(([k, n]) => `${k} ${n}`).join(', ') || 'nothing yet'}`);
+      return ev.slice(-40).forEach(e => out(`${e.day} ${e.time} ${e.kind} ${e.site}: ${e.text}${e.url ? ' ' + e.url : ''}`));
+    }
+    default: return out(HELP);
+  }
+}
+main().catch(e => { console.error('error: ' + (e && e.message || e)); process.exit(1); });
