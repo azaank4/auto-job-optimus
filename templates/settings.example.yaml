@@ -1,4 +1,4 @@
-# auto-apply-agent settings. Copied to <AUTOAPPLY_HOME>/settings.yaml by `autoapply setup`.
+# auto-job-optimus settings. Copied to <AUTOAPPLY_HOME>/settings.yaml by `autoapply setup`.
 
 # dry-run: open the forms and fill them, report what would be sent, NEVER press submit.
 # live:    submit applications. Switch only after you have checked several dry runs (`autoapply report`).

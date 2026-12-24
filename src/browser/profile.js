@@ -25,7 +25,7 @@ function everydayProfiles(home = os.homedir(), env = process.env) {
 const inside = (child, parent) => { const c = path.resolve(child).toLowerCase(), p = parent.toLowerCase(); return c === p || c.startsWith(p + path.sep); };
 
 /** Creates the profile folder and its marker (once, at setup). Returns { id, dir }. */
-function create(dir, { label = 'auto-apply-agent' } = {}) {
+function create(dir, { label = 'auto-job-optimus' } = {}) {
   dir = path.resolve(dir);
   if (everydayProfiles().some(p => inside(dir, p))) throw Error(`refusing to use an everyday browser profile as the agent's profile: ${dir}`);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });

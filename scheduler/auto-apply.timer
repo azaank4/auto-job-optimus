@@ -1,5 +1,5 @@
 [Unit]
-Description=Run auto-apply-agent every @MINUTES@ minutes
+Description=Run auto-job-optimus every @MINUTES@ minutes
 
 [Timer]
 OnBootSec=5min

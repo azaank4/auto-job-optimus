@@ -2,6 +2,6 @@ node_modules/
 .env
 *.local.*
 workspace/
-.auto-apply-agent/
+.auto-job-optimus/
 test/.tmp*/
 *.log

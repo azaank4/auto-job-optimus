@@ -1,6 +1,6 @@
 # Using FreeLLMAPI as the LLM
 
-auto-apply-agent needs an LLM for two things only: writing short answers to open questions about your own work (from your resume
+auto-job-optimus needs an LLM for two things only: writing short answers to open questions about your own work (from your resume
 facts, then checked by code) and, optionally, suggesting follow-up questions (`autoapply followups --llm`). Everything else (the
 question matcher, caps, browser flows) runs without a model.
 
@@ -43,9 +43,9 @@ Providers with free tiers (examples):
 The upstream README lists every provider it supports. Keep your keys in the FreeLLMAPI dashboard only: never put them in this
 project's files, in a chat, or in a commit.
 
-## Point auto-apply-agent at it
+## Point auto-job-optimus at it
 
-In `~/.auto-apply-agent/.env`:
+In `~/.auto-job-optimus/.env`:
 
 ```
 LLM_BASE_URL=http://localhost:3001/v1

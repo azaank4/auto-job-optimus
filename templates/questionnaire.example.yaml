@@ -1,4 +1,4 @@
-# auto-apply-agent questionnaire
+# auto-job-optimus questionnaire
 # ---------------------------------------------------------------------------------------------------------------
 # Every answer the agent types into a job portal comes from THIS file, from answers you give later
 # (`autoapply questions`), or from facts in your resume. Nothing is invented: a question this file does not

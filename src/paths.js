@@ -1,5 +1,5 @@
 'use strict';
-// Where everything lives. One folder per user (AUTOAPPLY_HOME, default ~/.auto-apply-agent) holds the questionnaire, the settings,
+// Where everything lives. One folder per user (AUTOAPPLY_HOME, default ~/.auto-job-optimus) holds the questionnaire, the settings,
 // the browser profile, the logs and every state file. Nothing personal is ever written inside the repository.
 const os = require('os'), path = require('path');
 
@@ -11,7 +11,7 @@ const expand = p => {
   return path.resolve(s);
 };
 
-const home = () => expand(process.env.AUTOAPPLY_HOME || path.join(os.homedir(), '.auto-apply-agent'));
+const home = () => expand(process.env.AUTOAPPLY_HOME || path.join(os.homedir(), '.auto-job-optimus'));
 const file = (...parts) => path.join(home(), ...parts);
 const REPO = path.join(__dirname, '..');
 

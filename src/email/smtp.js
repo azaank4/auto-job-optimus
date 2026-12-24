@@ -21,7 +21,7 @@ function sendRaw(raw, { from, to, connectFn } = {}) {
     const sock = (connectFn || tls.connect)({ host: c.host, port: c.port, servername: c.host });
     let buf = '', step = 0;
     const steps = [
-      () => `EHLO auto-apply-agent`, () => 'AUTH LOGIN', () => Buffer.from(c.user).toString('base64'), () => Buffer.from(c.pass).toString('base64'),
+      () => `EHLO auto-job-optimus`, () => 'AUTH LOGIN', () => Buffer.from(c.user).toString('base64'), () => Buffer.from(c.pass).toString('base64'),
       () => `MAIL FROM:<${envFrom}>`, ...rcpts.map(r => () => `RCPT TO:<${r}>`), () => 'DATA',
       () => raw.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..') + '\r\n.', () => 'QUIT',
     ];

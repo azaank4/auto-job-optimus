@@ -1,5 +1,5 @@
 [Unit]
-Description=auto-apply-agent: one job application pass
+Description=auto-job-optimus: one job application pass
 After=network-online.target
 
 [Service]

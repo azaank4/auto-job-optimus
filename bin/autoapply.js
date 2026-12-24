@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 'use strict';
-// auto-apply-agent command line. `autoapply help` lists the commands.
+// auto-job-optimus command line. `autoapply help` lists the commands.
 const fs = require('fs'), path = require('path'), readline = require('readline');
 require('../src/env').load();
 const paths = require('../src/paths'), config = require('../src/config'), store = require('../src/store');
 
-const HELP = `auto-apply-agent: background job applications on free LLMs, from your own answers.
+const HELP = `auto-job-optimus: background job applications on free LLMs, from your own answers.
 
 Setup
   autoapply setup                 interactive setup: questionnaire, resume paths, settings, .env, browser profile

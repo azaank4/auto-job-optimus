@@ -1,4 +1,4 @@
-# auto-apply-agent
+# auto-job-optimus
 
 A self-hosted job application agent that runs **in the background on your own machine**, on **free LLMs** (any OpenAI-compatible
 endpoint; built for [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi)), and fills job portal forms **only from your own
@@ -25,21 +25,21 @@ answers and your resume**. It never invents an answer: a question it cannot answ
 ## Quick start
 
 ```bash
-git clone <this repository> && cd auto-apply-agent
+git clone <this repository> && cd auto-job-optimus
 npm install                      # playwright + yaml; nothing else
 npx playwright install chromium  # or set browser.channel: chrome in settings.yaml to use an installed Chrome/Edge
 node bin/autoapply.js setup      # questionnaire, resume paths, settings, .env, dedicated browser profile
 ```
 
-1. **LLM**: run FreeLLMAPI (see [docs/FREELLMAPI.md](docs/FREELLMAPI.md)) and put its URL and your unified key in `~/.auto-apply-agent/.env`
+1. **LLM**: run FreeLLMAPI (see [docs/FREELLMAPI.md](docs/FREELLMAPI.md)) and put its URL and your unified key in `~/.auto-job-optimus/.env`
    (`LLM_BASE_URL=http://localhost:3001/v1`, `LLM_API_KEY=...`, `LLM_MODEL=auto`). Any other OpenAI-compatible endpoint works too.
-2. **Questionnaire**: open `~/.auto-apply-agent/questionnaire.yaml` and fill it in (see [templates/questionnaire.example.yaml](templates/questionnaire.example.yaml)).
+2. **Questionnaire**: open `~/.auto-job-optimus/questionnaire.yaml` and fill it in (see [templates/questionnaire.example.yaml](templates/questionnaire.example.yaml)).
    The more it covers, the fewer jobs wait for you. `autoapply questions` asks the follow-ups from your resume.
 3. **Log in** to each site you enable, in the agent's own browser: `autoapply login linkedin` (a window opens; log in; close it).
 4. **Check**: `autoapply doctor`, then `autoapply ask "What is your notice period?"` to see how it would answer.
 5. **Dry run**: `autoapply run --now` fills real forms and stops before Submit. Read the result with `autoapply report`.
 6. **Background**: `autoapply schedule` prints the commands for your OS.
-7. **Go live** only when the dry runs look right: `mode: live` in `~/.auto-apply-agent/settings.yaml`.
+7. **Go live** only when the dry runs look right: `mode: live` in `~/.auto-job-optimus/settings.yaml`.
 
 (`npm link` makes `autoapply` available as a command; otherwise use `node bin/autoapply.js`.)
 
@@ -79,7 +79,7 @@ session, the shared form filler), `src/sites/` (one module per portal), `src/ema
 
 ## Configuration reference
 
-Everything personal lives in **`AUTOAPPLY_HOME`** (default `~/.auto-apply-agent`), never in the repository:
+Everything personal lives in **`AUTOAPPLY_HOME`** (default `~/.auto-job-optimus`), never in the repository:
 
 | File | What |
 |---|---|
@@ -111,7 +111,7 @@ Everything personal lives in **`AUTOAPPLY_HOME`** (default `~/.auto-apply-agent`
 The agent drives the browser with Playwright directly (fixed scripts, no model writes browser code). If you also want an MCP-capable
 assistant to look at the same logged-in sessions, point the Playwright MCP server at the same dedicated profile **while no pass is
 running** (the profile lock prevents two browsers on one profile):
-`npx @playwright/mcp@latest --user-data-dir ~/.auto-apply-agent/browser-profile`.
+`npx @playwright/mcp@latest --user-data-dir ~/.auto-job-optimus/browser-profile`.
 
 ## Tests
 

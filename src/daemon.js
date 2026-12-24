@@ -30,11 +30,11 @@ function instructions(platform = process.platform) {
   loginctl enable-linger "$USER"     # keep it running when you are logged out
 Logs: journalctl --user -u auto-apply.service`;
   if (platform === 'darwin') return `macOS (launchd agent, every ${every} min):
-  sed -e "s#@NODE@#${node}#" -e "s#@CLI@#${cli}#" -e "s#@SECONDS@#${every * 60}#" -e "s#@HOME@#$HOME#" ${dir}/com.auto-apply-agent.plist > ~/Library/LaunchAgents/com.auto-apply-agent.plist
-  launchctl load ~/Library/LaunchAgents/com.auto-apply-agent.plist
-Logs: ~/Library/Logs/auto-apply-agent.log`;
+  sed -e "s#@NODE@#${node}#" -e "s#@CLI@#${cli}#" -e "s#@SECONDS@#${every * 60}#" -e "s#@HOME@#$HOME#" ${dir}/com.auto-job-optimus.plist > ~/Library/LaunchAgents/com.auto-job-optimus.plist
+  launchctl load ~/Library/LaunchAgents/com.auto-job-optimus.plist
+Logs: ~/Library/Logs/auto-job-optimus.log`;
   return `Windows (Task Scheduler, every ${every} min), in PowerShell:
   powershell -ExecutionPolicy Bypass -File "${path.join(dir, 'install-windows-task.ps1')}" -Minutes ${every}
-Remove it: Unregister-ScheduledTask -TaskName auto-apply-agent`;
+Remove it: Unregister-ScheduledTask -TaskName auto-job-optimus`;
 }
 module.exports = { loop, instructions };

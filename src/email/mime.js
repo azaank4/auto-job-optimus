@@ -10,7 +10,7 @@ const TYPES = { '.pdf': 'application/pdf', '.docx': 'application/vnd.openxmlform
 function build({ from, to, cc, subject, text, attach, inReplyTo, references }) {
   if (!/^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(clean(to))) throw Error('invalid recipient address');
   const head = [`From: ${clean(from)}`, `To: ${clean(to)}`, ...(cc ? [`Cc: ${clean(cc)}`] : []), `Subject: ${enc(clean(subject))}`, 'MIME-Version: 1.0',
-    `Date: ${new Date().toUTCString()}`, `Message-ID: <${crypto.randomUUID()}@auto-apply-agent>`,
+    `Date: ${new Date().toUTCString()}`, `Message-ID: <${crypto.randomUUID()}@auto-job-optimus>`,
     ...(inReplyTo ? [`In-Reply-To: ${clean(inReplyTo)}`, `References: ${clean(references || inReplyTo)}`] : [])];
   const body = String(text || '').replace(/\r?\n/g, '\r\n');
   if (!attach) return [...head, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(Buffer.from(body, 'utf8').toString('base64'))].join('\r\n');
