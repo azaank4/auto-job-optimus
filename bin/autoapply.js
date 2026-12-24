@@ -25,6 +25,9 @@ You
   autoapply followups [--llm]     generate follow-up questions from your resume
   autoapply facts [--show]        rebuild the facts from your resume (counts only, --show prints them)
   autoapply ask "<question>" [--kind yesno|field|text]   how the agent would answer a form question (nothing is sent)
+  autoapply sites list            every site adapter (built-in and yours), enabled or not, and files that failed to load
+  autoapply sites new <name> [--yaml]   a new adapter file in <AUTOAPPLY_HOME>/sites from a commented template (docs/ADD-A-PLATFORM.md)
+  autoapply sites test <name> --url <job url> [--headless]   a dry run on one job: fills the form, never submits
   autoapply outbox [list|approve <id|all>|reject <id>|send]         emails waiting for your approval
   autoapply report [--days n]     what happened (applications, dry runs, needs-you, emails)
 `;
@@ -118,7 +121,7 @@ async function login() {
   if (!S) throw Error('unknown site: ' + site);
   const s = config.settings(), { Session } = require('../src/browser/session');
   const ses = await new Session(s).open({ headless: false }), p = await ses.tab(S.host);
-  await p.goto(S.loginUrl, { waitUntil: 'domcontentloaded' }).catch(() => { });
+  await p.goto(S.loginUrl || 'about:blank', { waitUntil: 'domcontentloaded' }).catch(() => { });
   out(`Log in to ${site} in the browser window that opened (the agent's own profile). Close the window when you are done.`);
   await new Promise(res => { ses.ctx.on('close', res); });
   out('Saved. The next passes reuse this login.');
@@ -137,6 +140,44 @@ async function questions() {
     if (a === '-') Q.answer(e.key, '', { skip: true }); else if (a) Q.answer(e.key, a);
   }
   rl.close(); out('Saved. The stopped jobs are retried by the next passes when your answers cover them.');
+}
+
+async function sitesCmd() {
+  const reg = require('../src/sites'), sub = argv[1] || 'list', s = config.settings();
+  if (sub === 'list') {
+    const { sites: all, problems } = reg.load({ force: true, settings: s });
+    for (const a of Object.values(all)) {
+      const c = s.sites && s.sites[a.name], on = !!(c && c.enabled);
+      out(`${on ? 'ON ' : 'off'} ${a.name.padEnd(16)} ${a.applies ? `applies, cap ${(c && c.daily_cap) || 0}/day` : 'read-only'}${a.experimental ? ', experimental' : ''}  [${a.source === 'built-in' ? 'built-in' : a.source}]`);
+    }
+    for (const p of problems) out(`ERR ${p.file}: ${p.error}`);
+    return out(`\nEnable one in ${paths.settings()}:  sites: { <name>: { enabled: true, daily_cap: 5 } }`);
+  }
+  if (sub === 'new') {
+    const name = argv[2]; if (!/^[a-z][a-z0-9-]{1,30}$/.test(name || '')) throw Error('usage: autoapply sites new <name> [--yaml]   (name: lower case letters, digits, -)');
+    if (reg.SITES[name]) throw Error(`"${name}" is a built-in site`);
+    const yaml = flag('yaml'), dest = path.join(reg.userDir(), name + (yaml ? '.yaml' : '.js'));
+    if (fs.existsSync(dest)) throw Error('already exists: ' + dest);
+    fs.mkdirSync(reg.userDir(), { recursive: true });
+    const tpl = fs.readFileSync(path.join(paths.REPO, 'templates', yaml ? 'site-form.yaml' : 'site-adapter.js'), 'utf8').replace(/__NAME__/g, name);
+    fs.writeFileSync(dest, tpl, { mode: 0o600 });
+    return out(`Created ${dest}\nEdit it, then: autoapply sites test ${name} --url <a job address>\nEnable it in ${paths.settings()}:  sites: { ${name}: { enabled: true, daily_cap: 5 } }`);
+  }
+  if (sub === 'test') {
+    const name = argv[2], url = opt('url');
+    if (!name || !url) throw Error('usage: autoapply sites test <name> --url <job url> [--headless]');
+    reg.load({ force: true, settings: s });
+    const a = reg.get(name); if (!a) throw Error(`no site adapter "${name}" (autoapply sites list)${reg.problems().length ? '; failed to load: ' + reg.problems().map(p => p.file + ': ' + p.error).join('; ') : ''}`);
+    if (!a.apply) throw Error(`"${name}" drives its own pass; try: autoapply run --site ${name} --dry --now`);
+    const Qn = config.questionnaire(); if (!Qn) throw Error('no questionnaire: run autoapply setup');
+    const w = require('../src/resume/watch').active(Qn), { answers } = require('../src/pass'), { Session } = require('../src/browser/session');
+    const S = await new Session(s).open({ headless: flag('headless') ? true : undefined });
+    try {
+      const r = await a.pass(S, { A: answers(Qn), prefs: (Qn.preferences || {}), dry: true, test: true, max: 1, urls: [url], deadline: Date.now() + 10 * 60e3, resumeFile: w && w.file });
+      return out(JSON.stringify(r, null, 2) + '\n(dry run: nothing was submitted, nothing was recorded)');
+    } finally { await S.close(); }
+  }
+  return out('usage: autoapply sites list | new <name> [--yaml] | test <name> --url <job url>');
 }
 
 async function main() {
@@ -183,6 +224,7 @@ async function main() {
       const r = await require('../src/answers/open').answerQuestion(q, { kind, facts: F, maxLen: +s.llm.max_answer_chars || 450 });
       return out(r.answer ? `From your resume facts (checked): ${r.answer}` : `Not covered: the application would stop and ask you. (${r.why.join('; ')})`);
     }
+    case 'sites': return sitesCmd();
     case 'outbox': {
       const ob = require('../src/email/outbox'), sub = argv[1] || 'list';
       if (sub === 'approve') return out(`${ob.approve(argv[2] || 'all')} approved`);
