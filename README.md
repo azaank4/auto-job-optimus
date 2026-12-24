@@ -19,7 +19,7 @@ answers and your resume**. It never invents an answer: a question it cannot answ
 | **Resume** | Reads PDF / DOCX / TeX / TXT. You give two paths: where your resume is now, and where an updated one will appear (e.g. your Downloads folder). The newer one wins; a change rebuilds the facts and the follow-ups |
 | **Browser** | Playwright on a **dedicated browser profile** that is verified before every run (marker file + id, never your everyday profile, never a profile another browser has open). Your logins are kept in that profile |
 | **Background** | A pass every N minutes via systemd (Linux), launchd (macOS) or Task Scheduler (Windows), or `autoapply daemon`. One pass at a time, a time limit per pass, daily caps per site and in total |
-| **Email** | Gmail API (read job-alert emails to find jobs + send) or SMTP with an app password (send only). Outreach to recruiter addresses written in job posts you applied to, one follow-up after N days, all through an outbox with **approve mode**, an allow-list and a daily cap |
+| **Email** | Sends through the Gmail API or SMTP with an app password. Outreach to recruiter addresses written in job posts you applied to, one follow-up after N days, all through an outbox with **approve mode**, an allow-list and a daily cap. **Optional, off by default:** read-only email reading (IMAP with an app password, or the Gmail API) to find jobs in job-alert emails and notice replies |
 | **Notifies** | Desktop notification, optional email to yourself, optional Telegram bot; a daily summary |
 
 ## Quick start
@@ -61,7 +61,7 @@ scheduler / daemon ──> autoapply run
   lock (one pass at a time) ── active hours ── time limit
   1. resume: pick the active file (updated > current), hash it; changed -> rebuild facts + follow-up questions, notify
   2. waiting open questions -> answered from resume facts (LLM + code check) when possible
-  3. Gmail (API method): new job-alert emails -> job links tried first; replies mark recruiters as answered
+  3. email reading (optional, off by default; read-only IMAP or Gmail API): job-alert links tried first; replies mark recruiters as answered
   4. for each enabled site under its daily cap:
        verify the dedicated profile -> Playwright persistent context
        search -> read job -> fit check (preferences) -> open the form
@@ -84,8 +84,8 @@ Everything personal lives in **`AUTOAPPLY_HOME`** (default `~/.auto-job-optimus`
 | File | What |
 |---|---|
 | `questionnaire.yaml` | Your answers: personal, work (years, notice), compensation (current/expected/minimum CTC, lakhs), location (cities, relocation, remote), authorization, skills (years per skill, skills you lack, policy for unlisted skills), languages, education, preferences (keywords, title filters, max years asked), policies (contract, shifts, bond, privacy-policy boxes), pitch, extra answers, resume paths |
-| `settings.yaml` | `mode` (dry-run/live), interval, active hours, per-pass max, time limit, daily caps (total + per site), browser (profile dir, headless, channel), LLM options, email (method, approve mode, cap, allowed recipients, follow-up days, alerts), notifications, privacy. Defaults: [templates/settings.example.yaml](templates/settings.example.yaml) |
-| `.env` | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`; Gmail OAuth client or SMTP app password; Telegram bot token. Template: [.env.example](.env.example) |
+| `settings.yaml` | `mode` (dry-run/live), interval, active hours, per-pass max, time limit, daily caps (total + per site), browser (profile dir, headless, channel), LLM options, email (method, approve mode, cap, allowed recipients, follow-up days, optional reading: `email.read`), notifications, privacy. Defaults: [templates/settings.example.yaml](templates/settings.example.yaml) |
+| `.env` | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`; Gmail OAuth client or SMTP app password; `EMAIL_IMAP_PASSWORD` (optional reading); Telegram bot token. Template: [.env.example](.env.example) |
 | `browser-profile/` | The agent's own browser profile (your portal logins) |
 | `state/` | Questions, needs-you list, caps, seen jobs, outbox, facts, Gmail token (all mode 600) |
 | `logs/events.jsonl` | Every application, dry run, stop, email and notification |
@@ -98,6 +98,7 @@ Everything personal lives in **`AUTOAPPLY_HOME`** (default `~/.auto-job-optimus`
   (checked by code) gives the answer. A skill you did not list is asked, not guessed (`unlisted_skill_policy: ask`).
 - **Daily caps** per site and in total, a per-pass maximum, human-like pauses, one pass at a time, a time limit per pass.
 - **Dedicated browser profile**, verified every run; the agent refuses to run on your everyday browser profile or a locked one.
+- **Email reading** is off unless you turn it on, and read-only (EXAMINE + BODY.PEEK; commands that change the mailbox are refused in code).
 - **Email**: only to your allow-list, recruiter addresses written in job posts the agent read, or yourself; approve mode on by default;
   a daily cap; one outreach and at most one follow-up per address; nothing is sent in dry-run mode.
 - **Privacy**: the facts used for open answers drop your name, contact details, employers, clients and schools
@@ -116,7 +117,7 @@ running** (the profile lock prevents two browsers on one profile):
 ## Tests
 
 `npm test` runs the unit and integration tests (no network, no job site): answer selection, the open-answer code check, caps, the
-lock, profile verification, the outbox/email rules, SMTP protocol, MIME, resume parsing, follow-ups, a whole pass with a fake site, and
+lock, profile verification, the outbox/email rules, SMTP protocol, MIME, read-only IMAP reading (a fake IMAP server on 127.0.0.1), resume parsing, follow-ups, a whole pass with a fake site, and
 (when a Playwright browser is installed) the real form filler on a local fake application form.
 
 ## Status
@@ -127,8 +128,8 @@ lock, profile verification, the outbox/email rules, SMTP protocol, MIME, resume 
 | LinkedIn Easy Apply, Naukri | ported from a working private tool; selectors change often, so expect fixes |
 | Indeed, Hirist | experimental |
 | Foundit | experimental, read-only |
-| Gmail API (alerts + send), SMTP (send) | implemented; test with your own account in approve mode first |
-| IMAP reading with an app password | not yet (use the Gmail API method to read alerts) |
+| Gmail API (send, optional read), SMTP (send) | implemented; test with your own account in approve mode first |
+| IMAP reading with an app password (optional, off by default, read-only) | implemented, tested against a local fake IMAP server; check with `autoapply doctor` |
 
 ## License
 

@@ -1,5 +1,6 @@
 'use strict';
-// The email method chosen in settings.email.method: 'gmail-api' (read + send) or 'smtp' (send only) or 'none'.
+// Sending: the method chosen in settings.email.method: 'gmail-api' or 'smtp' or 'none'.
+// Reading is separate and optional (settings.email.read.enabled, off by default): see ./read.js.
 const mime = require('./mime');
 
 function sender(settings, Q) {
@@ -23,5 +24,5 @@ function sender(settings, Q) {
   }
   return null;
 }
-const canRead = settings => settings.email && settings.email.method === 'gmail-api';
+const canRead = settings => !!require('./read').method(settings);
 module.exports = { sender, canRead };

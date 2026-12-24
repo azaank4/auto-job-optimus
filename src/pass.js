@@ -45,11 +45,11 @@ async function run(opts = {}) {
       if (done.length) report.notes.push(`${done.length} waiting question(s) answered from your resume facts`);
     }
     const A = answers(Qraw), Qn = followups.applyToQuestionnaire(Qraw), prefs = Qn.preferences || {};
-    // 3. job alerts (Gmail API only)
+    // 3. email reading (optional, off by default: settings.email.read.enabled): job alerts + replies, IMAP or Gmail API, read-only
     let alerts = { linkedin: [], naukri: [], indeed: [] };
-    if (email.canRead(settings) && settings.email.read_job_alerts) {
-      try { const g = require('./email/gmail-api'); if (g.connected()) { alerts = await require('./email/alerts').collect(g); report.notes.push(`job alerts: ${alerts.read} email(s), ${alerts.linkedin.length + alerts.naukri.length + alerts.indeed.length} job link(s)`); await require('./email/alerts').replies(g, outbox).catch(() => []); } }
-      catch (e) { report.notes.push('job alerts: ' + String(e.message).slice(0, 120)); }
+    if (email.canRead(settings)) {
+      const rd = await require('./email/read').run(settings, { outbox, imap: opts.imap });
+      alerts = rd.alerts; report.notes.push(...rd.notes);
     }
     // 4. sites
     const limitMs = (+settings.pass_time_limit_minutes || 15) * 60e3, deadline = Date.now() + limitMs;

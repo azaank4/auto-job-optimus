@@ -1,12 +1,17 @@
 # Connecting your email
 
-Set `email.method` in `~/.auto-job-optimus/settings.yaml` to one of:
+Sending and reading are two separate settings.
 
-| Method | Reads job-alert emails | Sends (outreach, follow-ups, notifications to yourself) | Setup |
-|---|---|---|---|
-| `gmail-api` | yes | yes | your own Google Cloud OAuth client (10 minutes, free) |
-| `smtp` | no | yes | an app password |
-| `none` (default) | no | no | nothing |
+**Sending** (`email.method` in `~/.auto-job-optimus/settings.yaml`):
+
+| Method | Sends (outreach, follow-ups, notifications to yourself) | Setup |
+|---|---|---|
+| `gmail-api` | yes | your own Google Cloud OAuth client (10 minutes, free) |
+| `smtp` | yes | an app password |
+| `none` (default) | no | nothing |
+
+**Reading** (`email.read`) is optional and **off by default**: see [Optional: reading email](#optional-reading-email) below.
+While it is off, the tool never connects to your mailbox.
 
 Whatever the method, sending goes through the outbox: approve mode is on by default (`autoapply outbox`, then
 `autoapply outbox approve <id|all>`), recipients must be on your allow-list or come from a job post the agent read, and
@@ -26,11 +31,9 @@ Whatever the method, sending goes through the outbox: approve mode is on by defa
    GMAIL_CLIENT_SECRET=...
    ```
 6. Run `autoapply gmail connect`. Your browser opens Google's consent page; after you allow it, the token is saved in
-   `~/.auto-job-optimus/state/gmail-token.json` (readable only by you). Scopes requested: `gmail.readonly` and `gmail.send`.
+   `~/.auto-job-optimus/state/gmail-token.json` (readable only by you). Scope requested: `gmail.send`, plus `gmail.readonly` only
+   when email reading is on with `method: gmail_api` (turn reading on first, then connect; connect again after changing it).
 7. `settings.yaml`: `email: { method: gmail-api }`. Check with `autoapply doctor`.
-
-The agent reads only job-alert emails (from LinkedIn, Naukri and Indeed, last 3 days) and checks whether recruiters you emailed wrote
-back; it never changes, labels or deletes anything in your mailbox.
 
 ## Option B: SMTP with an app password (send only)
 
@@ -45,5 +48,46 @@ back; it never changes, labels or deletes anything in your mailbox.
    ```
 4. `settings.yaml`: `email: { method: smtp }`.
 
-Other providers work the same way with their SMTP host (implicit TLS on port 465). Reading mail over IMAP with an app password is not
-implemented yet: use the Gmail API method to have job-alert emails read.
+Other providers work the same way with their SMTP host (implicit TLS on port 465).
+
+## Optional: reading email
+
+Off by default. When you switch it on, each pass reads your mailbox to:
+
+- **find jobs in job-alert emails** from LinkedIn, Naukri and Indeed (the last `since_days` days, at most `max_messages` per pass, each
+  email once); their job links are tried first by the site passes;
+- **notice replies** to emails the tool sent: a recruiter who wrote back gets no follow-up.
+
+It is **read-only**. Over IMAP the mailbox is opened with `EXAMINE` (never `SELECT`), bodies are fetched with `BODY.PEEK` so
+nothing is marked as read, and the client refuses any command that could change the mailbox (store flags, copy, move, expunge,
+delete, append). Only the first `max_body_bytes` of each email are downloaded. With the Gmail API it uses the `gmail.readonly` scope.
+Email content is treated as data, never as instructions.
+
+### IMAP with an app password (Gmail or any IMAP server)
+
+1. Gmail: turn on **2-Step Verification** for your Google account (app passwords need it), then create an app password at
+   https://myaccount.google.com/apppasswords (any name, e.g. "auto-job-optimus"). Google shows 16 letters once. Gmail has IMAP on for
+   all accounts; other providers: use their IMAP host and an app password if they offer one.
+2. Put it in `~/.auto-job-optimus/.env` (only there, never in settings.yaml; the tool never prints or logs it):
+   ```
+   EMAIL_IMAP_PASSWORD=<the app password, without spaces>
+   ```
+3. In `settings.yaml`:
+   ```yaml
+   email:
+     read:
+       enabled: true
+       method: imap
+       imap: { host: imap.gmail.com, port: 993, tls: true, user: you@gmail.com }
+   ```
+   Other options (defaults in [templates/settings.example.yaml](../templates/settings.example.yaml)): `mailbox` (INBOX),
+   `job_alerts`, `replies`, `since_days`, `max_messages`, `max_body_bytes`, `timeout_seconds`. TLS is required, except for a
+   server on this machine (127.0.0.1, e.g. a local mail bridge).
+4. `autoapply doctor` logs in, opens the mailbox read-only and shows how many messages it sees.
+
+To turn it off again set `enabled: false` (and delete the app password on the Google page if you no longer need it).
+
+### Gmail API
+
+Set `email.read: { enabled: true, method: gmail_api }` and run `autoapply gmail connect` (Option A above), which then also asks
+for the `gmail.readonly` scope.

@@ -2,7 +2,7 @@
 // Sending through SMTP with an app password (no dependency): implicit TLS (port 465), AUTH LOGIN. For Gmail: turn on 2-step
 // verification, create an app password (docs/GMAIL.md) and set in .env:
 //   SMTP_HOST=smtp.gmail.com  SMTP_PORT=465  SMTP_USER=you@gmail.com  SMTP_PASS=<16-letter app password>
-// SEND ONLY: reading job alerts and replies needs the Gmail API method (or a future IMAP reader).
+// SEND ONLY: reading job alerts and replies is the separate, optional email.read setting (src/email/read.js, imap.js).
 const tls = require('tls');
 require('../env').load();
 

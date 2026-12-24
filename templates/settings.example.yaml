@@ -39,7 +39,23 @@ email:
   allow_recruiters_from_job_posts: true
   outreach_to_recruiters: true  # after applying, queue a short email (resume attached) to a recruiter address written in the job post
   followup_after_days: 7        # one follow-up after this many days without a reply (never a second one)
-  read_job_alerts: true         # read job-alert emails (LinkedIn, Naukri, Indeed) to find jobs
+  # Reading your mailbox is OPTIONAL and OFF by default. Nothing connects while enabled is false. Read-only: nothing is moved,
+  # deleted, flagged or marked read. See docs/GMAIL.md ("Optional: reading email").
+  read:
+    enabled: false
+    method: imap                # imap (any IMAP server, app password in .env as EMAIL_IMAP_PASSWORD) | gmail_api (the Gmail API token)
+    imap:
+      host: imap.gmail.com
+      port: 993
+      tls: true                 # plain IMAP is refused except to this machine (127.0.0.1, e.g. a local mail bridge)
+      user: ""                  # your full address; the password is never put here
+    mailbox: INBOX
+    job_alerts: true            # find job links in job-alert emails (LinkedIn, Naukri, Indeed) of the last since_days days
+    replies: true               # notice replies to emails the tool sent, so no follow-up goes to someone who answered
+    since_days: 3
+    max_messages: 15            # alert emails read per pass
+    max_body_bytes: 100000      # only this much of each email body is downloaded
+    timeout_seconds: 30
 
 notify:
   desktop: true

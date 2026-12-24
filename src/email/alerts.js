@@ -1,8 +1,8 @@
 'use strict';
-// Job-alert emails -> jobs to try first. Reads (Gmail API, read-only) the alert emails of the last 3 days from LinkedIn, Naukri and
+// Job-alert emails -> jobs to try first. Only when email reading is switched on (email.read.enabled). Reads (Gmail API or IMAP, read-only) the alert emails of the last 3 days from LinkedIn, Naukri and
 // Indeed, takes the job links out of their bodies and hands them to the site passes. Nothing in the mailbox is changed. Each email is
 // read once (state/alerts-seen.json). Also notes replies from addresses you emailed (outbox) so no follow-up goes to them.
-const paths = require('../paths'), store = require('../store');
+const paths = require('../paths'), store = require('../store'), mime = require('./mime');
 
 const QUERY = 'newer_than:3d (from:jobalerts-noreply@linkedin.com OR from:jobs-noreply@linkedin.com OR from:naukri.com OR from:alert@indeed.com OR from:indeed.com) -in:sent';
 const SEEN = () => paths.state('alerts-seen.json');
@@ -40,4 +40,32 @@ async function replies(gmail, outbox) {
   }
   return found;
 }
-module.exports = { linksIn, collect, replies, QUERY };
+// --- the same over IMAP (src/email/imap.js: EXAMINE + BODY.PEEK, nothing in the mailbox changes) ---
+const SENDERS = ['jobalerts-noreply@linkedin.com', 'jobs-noreply@linkedin.com', 'naukri.com', 'indeed.com'];
+
+/** Like collect(), from an open IMAP session (mailbox already EXAMINEd). Each message is read once (key: uidvalidity + uid). */
+async function collectImap(imap, { max = 15, sinceDays = 3, senders = SENDERS } = {}) {
+  const seen = store.readJson(SEEN(), {}), since = Date.now() - sinceDays * 864e5, key = uid => `imap:${imap.uidValidity || 0}:${uid}`;
+  const uids = new Set();
+  for (const f of senders) for (const u of await imap.search({ since, from: f })) uids.add(u);
+  const fresh = [...uids].sort((a, b) => b - a).filter(u => !seen[key(u)]).slice(0, max);
+  const texts = [];
+  for (const m of await imap.fetch(fresh)) { texts.push(mime.decodeText(m)); seen[key(m.uid)] = Date.now(); }
+  const cut = Date.now() - 30 * 864e5; for (const k of Object.keys(seen)) if (seen[k] < cut) delete seen[k];
+  store.writeJson(SEEN(), seen);
+  return { ...linksIn(texts), read: fresh.length };
+}
+
+/** Like replies(), over IMAP: an email from the address that arrived after we wrote marks it as answered. */
+async function repliesImap(imap, outbox) {
+  const sent = outbox.all().filter(x => x.kind === 'outreach' && x.status === 'sent' && !x.replied);
+  const found = [];
+  for (const x of sent.slice(0, 20)) {
+    const hits = await imap.search({ since: x.sentAt, from: x.to });
+    if (!hits.length) continue;
+    const later = (await imap.fetch(hits.slice(-5), { body: false })).some(m => (m.internalDate || 0) > x.sentAt);
+    if (later) { outbox.markReplied(x.to); found.push(x.to); }
+  }
+  return found;
+}
+module.exports = { linksIn, collect, replies, collectImap, repliesImap, QUERY, SENDERS };

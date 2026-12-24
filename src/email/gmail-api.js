@@ -1,13 +1,16 @@
 'use strict';
 // Gmail through the official Gmail API with OAuth for installed apps (no dependency): you create your own OAuth client in Google Cloud
 // (docs/GMAIL.md), `autoapply gmail connect` opens Google's consent page in your browser, and the token is stored only on this machine
-// (<AUTOAPPLY_HOME>/state/gmail-token.json, readable only by you). Scopes: read (job alerts, replies) and send.
+// (<AUTOAPPLY_HOME>/state/gmail-token.json, readable only by you). Scopes: send, plus read-only when email reading is on (optional).
 // Env: GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET (from your OAuth client of type "Desktop app").
 const http = require('http'), crypto = require('crypto'), cp = require('child_process');
 const paths = require('../paths'), store = require('../store');
 require('../env').load();
 
-const SCOPES = ['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.send'];
+// gmail.readonly is asked for only when email reading is switched on with method gmail_api (scopesFor); sending needs gmail.send only.
+const READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly', SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+const SCOPES = [READ_SCOPE, SEND_SCOPE];
+const scopesFor = settings => { const r = settings && settings.email && settings.email.read; return r && r.enabled === true && /gmail/i.test(String(r.method || '')) ? [SEND_SCOPE, READ_SCOPE] : [SEND_SCOPE]; };
 const TOKEN = () => paths.state('gmail-token.json');
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const client = () => { const id = process.env.GMAIL_CLIENT_ID, secret = process.env.GMAIL_CLIENT_SECRET; if (!id || !secret) throw Error('GMAIL_CLIENT_ID / GMAIL_CLIENT_SECRET are not set (see docs/GMAIL.md)'); return { id, secret }; };
@@ -15,7 +18,7 @@ const b64url = buf => Buffer.from(buf).toString('base64').replace(/\+/g, '-').re
 const openUrl = u => { const cmd = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', u]] : process.platform === 'darwin' ? ['open', [u]] : ['xdg-open', [u]]; try { cp.spawn(cmd[0], cmd[1], { stdio: 'ignore', detached: true }).unref(); } catch { } };
 
 /** The installed-app flow with PKCE and a loopback redirect. Prints the URL too (for a machine without a browser). */
-async function connect({ fetchFn = globalThis.fetch, log = console.log } = {}) {
+async function connect({ fetchFn = globalThis.fetch, log = console.log, scopes = SCOPES } = {}) {
   const { id, secret } = client(), verifier = b64url(crypto.randomBytes(32)), challenge = b64url(crypto.createHash('sha256').update(verifier).digest()), state = b64url(crypto.randomBytes(12));
   const code = await new Promise((resolve, reject) => {
     const srv = http.createServer((req, res) => {
@@ -27,7 +30,7 @@ async function connect({ fetchFn = globalThis.fetch, log = console.log } = {}) {
     });
     let port; srv.listen(0, '127.0.0.1', () => {
       port = srv.address().port;
-      const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: id, redirect_uri: `http://127.0.0.1:${port}`, response_type: 'code', scope: SCOPES.join(' '), access_type: 'offline', prompt: 'consent', state, code_challenge: challenge, code_challenge_method: 'S256' });
+      const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: id, redirect_uri: `http://127.0.0.1:${port}`, response_type: 'code', scope: scopes.join(' '), access_type: 'offline', prompt: 'consent', state, code_challenge: challenge, code_challenge_method: 'S256' });
       log('Open this address to connect Gmail (it should open by itself):\n' + url); openUrl(url);
     });
     setTimeout(() => { srv.close(); reject(Error('no answer from Google within 5 minutes')); }, 5 * 60e3).unref();
@@ -68,4 +71,4 @@ function bodies(msg) {
 }
 const header = (msg, name) => (((msg && msg.payload && msg.payload.headers) || []).find(h => h.name.toLowerCase() === name.toLowerCase()) || {}).value || '';
 const connected = () => !!(store.readJson(TOKEN(), null) || {}).refresh_token;
-module.exports = { connect, accessToken, profile, search, get, sendRaw, bodies, header, connected, SCOPES };
+module.exports = { connect, accessToken, profile, search, get, sendRaw, bodies, header, connected, SCOPES, scopesFor };

@@ -110,6 +110,7 @@ async function doctor() {
   if (s.email.method === 'gmail-api') { const g = require('../src/email/gmail-api'); if (!g.connected()) ok(false, 'email: Gmail not connected (autoapply gmail connect)'); else { try { ok(true, 'email: Gmail API as ' + (await g.profile()).emailAddress); } catch (e) { ok(false, 'email: ' + e.message); } } }
   else if (s.email.method === 'smtp') { try { require('../src/email/smtp').conf(); ok(true, 'email: SMTP (send only) configured'); } catch (e) { ok(false, 'email: ' + e.message); } }
   else ok(true, 'email: off (settings.email.method: none)');
+  const rd = await require('../src/email/read').check(s); ok(rd.ok, rd.text);
 }
 
 async function login() {
@@ -143,7 +144,7 @@ async function main() {
     case 'setup': return setup();
     case 'doctor': return doctor();
     case 'login': return login();
-    case 'gmail': { if (argv[1] !== 'connect') return out('usage: autoapply gmail connect'); const who = await require('../src/email/gmail-api').connect(); return out('Gmail connected: ' + who); }
+    case 'gmail': { if (argv[1] !== 'connect') return out('usage: autoapply gmail connect'); const g = require('../src/email/gmail-api'), who = await g.connect({ scopes: g.scopesFor(config.settings()) }); return out('Gmail connected: ' + who); }
     case 'run': {
       const r = await require('../src/pass').run({ sites: opt('site') ? opt('site').split(',') : null, dry: flag('dry'), now: flag('now'), max: opt('max'), headless: flag('headless') ? true : undefined });
       return out(JSON.stringify(r, null, 2));
