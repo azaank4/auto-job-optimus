@@ -18,6 +18,31 @@ Follow the upstream instructions (they change; the README there is the reference
 Then open its dashboard (by default `http://localhost:3001`), add the free provider keys you want on the **Keys** page, and copy your
 **unified API key** from the header of that page.
 
+## Add more keys for more free usage
+
+Each provider's free tier has its own daily or per-minute limit. The router pools them: the more providers (and keys) you add, the
+more answers you get per day and the fewer slow answers or timeouts when one provider is busy. To add one:
+
+1. Create a free account with the provider and make an API key on its key page (examples below; the pages can move, so check the
+   provider's docs if a link is out of date).
+2. In the FreeLLMAPI dashboard, open **Keys**, choose the provider, paste the key and save. You can add several keys for one provider.
+3. The dashboard checks the key. A key it marks unhealthy (expired, wrong, or out of quota) is skipped until it passes again.
+4. Run `autoapply doctor` to check that answers still come back.
+
+Providers with free tiers (examples):
+
+| Provider | Where to make a key |
+|---|---|
+| Groq | https://console.groq.com/keys |
+| OpenRouter (models ending in `:free`) | https://openrouter.ai/settings/keys |
+| Google AI Studio (Gemini) | https://aistudio.google.com/apikey |
+| Mistral | https://console.mistral.ai/api-keys |
+| Cerebras | https://cloud.cerebras.ai |
+| Cloudflare Workers AI | https://dash.cloudflare.com/profile/api-tokens (template "Workers AI"; also needs your Account ID) |
+
+The upstream README lists every provider it supports. Keep your keys in the FreeLLMAPI dashboard only: never put them in this
+project's files, in a chat, or in a commit.
+
 ## Point auto-apply-agent at it
 
 In `~/.auto-apply-agent/.env`:
