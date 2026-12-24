@@ -86,7 +86,11 @@ async function setup() {
     try { const t = parseFile(w.active.file).text; const n = fu.save(fu.generate(t, Qn)); out(`Resume found (${w.active.which}, ${t.length} characters). ${n} follow-up question(s) from it: run \`autoapply questions\`.`); }
     catch (e) { out('Resume found but could not be read: ' + e.message); }
   } else out('No resume found yet at the paths given: set resume.current_path in the questionnaire.');
-  out(`\nNext:\n  1. put your FreeLLMAPI base URL and key in ${ef} (see docs/FREELLMAPI.md)\n  2. ${mcp ? 'log in to the job sites you enabled in your own Chrome, as usual' : 'autoapply login linkedin   (and any other site you enabled in ' + sf + ')'}\n  3. autoapply doctor\n  4. autoapply run --now        (a dry run: fills forms, never submits)\n  5. autoapply schedule         (run it in the background)`);
+  const on = Object.entries(s.sites).filter(([, v]) => v && v.enabled).map(([k]) => k);
+  const next = [`put your FreeLLMAPI base URL and key in ${ef} (see docs/FREELLMAPI.md)`,
+    ...(!on.length ? [] : mcp ? [`log in to ${on.join(', ')} in your own Chrome, as usual`] : on.map(n => `autoapply login ${n}`)),
+    'autoapply doctor', 'autoapply run --now        (a dry run: fills forms, never submits)', 'autoapply schedule         (run it in the background)'];
+  out(`\nNext:\n${next.map((x, i) => `  ${i + 1}. ${x}`).join('\n')}`);
 }
 
 async function doctor() {
@@ -125,6 +129,8 @@ async function login() {
   if (!S) throw Error('unknown site: ' + site);
   const s = config.settings(), { Session, backend } = require('../src/browser/session');
   if (backend(s) === 'mcp') return out(`The tool uses your own Chrome profile "${s.browser.mcp.profile}" (browser.backend: mcp): log in to ${site} there as you always do${S.loginUrl ? ` (${S.loginUrl})` : ''}. Nothing to do here.`);
+  const made = require('../src/browser/profile').ensure(s.browser.profile_dir);
+  if (made) out(`Created the tool's own browser profile: ${made.dir}`);
   const ses = await new Session(s).open({ headless: false }), p = await ses.tab(S.host);
   await p.goto(S.loginUrl || 'about:blank', { waitUntil: 'domcontentloaded' }).catch(() => { });
   out(`Log in to ${site} in the browser window that opened (the agent's own profile). Close the window when you are done.`);

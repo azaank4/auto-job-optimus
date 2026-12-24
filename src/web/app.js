@@ -155,8 +155,8 @@
       r.inputs.forEach(i => i.addEventListener('change', sync)); sync();
       return [h('h2', {}, 'Browser'), ...r.els, mcp,
         h('div', {}, backBtn(), button('Save and next', 'main', async () => {
-          await save('browser', { backend: r.get(), profile: prof.value, user_data_dir: udd.value, token: tok.value });
-          B.backend = r.get(); B.profile = prof.value; B.user_data_dir = udd.value; if (tok.value.trim()) B.token_set = true; go(step + 1);
+          const out = await save('browser', { backend: r.get(), profile: prof.value, user_data_dir: udd.value, token: tok.value });
+          B.backend = r.get(); B.profile = prof.value; B.user_data_dir = udd.value; if (tok.value.trim()) B.token_set = true; go(step + 1); if (out.note) showOk(out.note);
         }), skipBtn())];
     },
     sites() {

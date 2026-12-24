@@ -131,6 +131,44 @@ test('AI service, email, browser and sites save the right settings; secrets only
   if (process.platform !== 'win32') assert.strictEqual(fs.statSync(paths.env()).mode & 0o077, 0, '.env readable by you only');
 });
 
+test('browser: choosing the tool\'s own browser creates its profile on save, so the check and a run find it', async () => {
+  const profile = require('../src/browser/profile'), dir = config.settings().browser.profile_dir;
+  assert.strictEqual(dir, path.join(HOME, 'browser-profile'));
+  assert.throws(() => profile.verify(dir), /no browser profile was set up yet/);
+  const r = await save('browser', { backend: 'chromium' });
+  assert.strictEqual(r.status, 200); assert.strictEqual(S().browser.backend, 'chromium');
+  const id = profile.verify(dir).id;
+  assert.ok(r.json.note.includes(dir), 'the page says where the profile is');
+  assert.strictEqual((await save('browser', { backend: 'chromium' })).status, 200);
+  assert.strictEqual(profile.verify(dir).id, id, 'saving again keeps the same profile (and its logins)');
+
+  const sf = fs.readFileSync(paths.settings(), 'utf8'), d = YAML.parseDocument(sf);
+  d.setIn(['browser', 'profile_dir'], path.join(os.homedir(), '.config', 'google-chrome', 'Default')); fs.writeFileSync(paths.settings(), String(d));
+  const bad = await save('browser', { backend: 'chromium' });
+  assert.strictEqual(bad.status, 400); assert.match(bad.json.error, /could not be created: refusing to use an everyday browser profile/); assert.ok(bad.json.next); noStack(bad);
+  fs.writeFileSync(paths.settings(), sf);
+  assert.strictEqual((await save('browser', { backend: 'mcp', profile: 'Profile 2' })).status, 200);
+});
+
+test('setup --yes: the "Next" steps name the enabled sites, not always linkedin', () => {
+  const cp = require('child_process'), CLI = path.join(paths.REPO, 'bin', 'autoapply.js');
+  const run = settings => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'autoapply-test-'));
+    fs.writeFileSync(path.join(home, 'settings.yaml'), settings);
+    return { home, text: cp.execFileSync(process.execPath, [CLI, 'setup', '--yes'], { env: { ...process.env, AUTOAPPLY_HOME: home }, encoding: 'utf8' }) };
+  };
+  const on = 'sites:\n  linkedin: { enabled: false }\n  naukri: { enabled: true }\n  hirist: { enabled: true }\n';
+  const ch = run('browser:\n  backend: chromium\n' + on);
+  assert.match(ch.text, /\d\. autoapply login naukri\n\s+\d\. autoapply login hirist\n/);
+  assert.ok(!/linkedin/.test(ch.text.split('Next:')[1]), 'linkedin is off');
+  assert.ok(fs.existsSync(path.join(ch.home, 'browser-profile', '.auto-apply-profile.json')), 'setup created the profile');
+  const mcp = run('browser:\n  backend: mcp\n' + on).text.split('Next:')[1];
+  assert.match(mcp, /log in to naukri, hirist in your own Chrome/);
+  const none = run('sites:\n  linkedin: { enabled: false }\n').text.split('Next:')[1];
+  assert.ok(!/log in|login/.test(none), 'no site enabled: no login step');
+  assert.match(none, /1\. put your FreeLLMAPI[^\n]*\n\s+2\. autoapply doctor/);
+});
+
 test('live mode cannot be turned on without the typed confirmation', async () => {
   assert.strictEqual(config.settings().mode, 'dry-run', 'dry-run by default');
   for (const confirm of [undefined, '', 'yes', 'live', 'submit applications']) {
@@ -171,6 +209,20 @@ test('status: questions answered from the page, apply-later list, background swi
   assert.deepStrictEqual(d.json.items.map(i => i.ok), [true, false, false]);
   assert.strictEqual(d.json.items[1].next, 'Open Set up > "AI service".');
   assert.strictEqual(d.json.items[2].next, 'Open Set up > "About you".');
+});
+
+test('status: a notification shows as a short summary in "Last activity", not the whole message', async () => {
+  const store = require('../src/store');
+  store.log('NOTIFY', 'agent', '1 job(s) need you: This couldn\'t be processed because it needs more answers. Questions:\n- Do you have a valid passport?\nAnswer with `autoapply questions`.', { channels: ['desktop'] });
+  let last = (await req('GET', '/api/status')).json.last;
+  assert.deepStrictEqual([last.what, last.site, last.text], ['Notification', '', '1 job needs you: see Questions and Apply later below']);
+  store.log('NOTIFY', 'agent', '3 job(s) need you: - linkedin: Acme Engineer - a question', {});
+  assert.strictEqual((await req('GET', '/api/status')).json.last.text, '3 jobs need you: see Questions and Apply later below');
+  store.log('NOTIFY', 'agent', 'Resume updated: Using /x/resume.pdf. Facts rebuilt.', {});
+  assert.strictEqual((await req('GET', '/api/status')).json.last.text, 'Resume updated');
+  store.log('DRY_RUN', 'naukri', 'Acme Engineer', {});
+  last = (await req('GET', '/api/status')).json.last;
+  assert.deepStrictEqual([last.site, last.text], ['naukri', 'Acme Engineer'], 'other events unchanged');
 });
 
 test('errors: plain words and what to do next; details (secrets hidden) only in the log file', async () => {

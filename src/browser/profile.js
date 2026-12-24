@@ -36,6 +36,12 @@ function create(dir, { label = 'auto-job-optimus' } = {}) {
   return { id: m.id, dir };
 }
 
+/** Creates the profile only when none was set up yet (`autoapply login` before setup). Returns { id, dir } if it created one, else null. */
+function ensure(dir) {
+  const exp = store.readJson(expectedFile(), null);
+  return exp && exp.id ? null : create(dir);
+}
+
 // is a process with this pid alive on this machine?
 const alive = pid => { if (!(pid > 0)) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
@@ -61,7 +67,7 @@ function lockState(dir) {
 function verify(dir) {
   dir = path.resolve(dir);
   const exp = store.readJson(expectedFile(), null);
-  if (!exp || !exp.id) throw Error('no browser profile was set up yet: run `autoapply setup` (or `autoapply login`) first');
+  if (!exp || !exp.id) throw Error('no browser profile was set up yet: save Set up > "Browser" on the setup page, or run `autoapply login` (or `autoapply setup`)');
   if (path.resolve(exp.dir) !== dir) throw Error(`the configured profile folder (${dir}) is not the one set up for this agent (${exp.dir}); fix browser.profile_dir in settings.yaml or run setup again`);
   if (everydayProfiles().some(p => inside(dir, p))) throw Error(`refusing to run on an everyday browser profile: ${dir}`);
   if (!fs.existsSync(dir)) throw Error(`the profile folder is missing: ${dir}`);
@@ -71,4 +77,4 @@ function verify(dir) {
   if (l.locked) throw Error(`the profile is already open in another browser (${l.by}); close it (or wait for the running pass) and try again`);
   return { id: m.id, dir };
 }
-module.exports = { create, verify, lockState, everydayProfiles, MARKER };
+module.exports = { create, ensure, verify, lockState, everydayProfiles, MARKER };

@@ -164,6 +164,12 @@ const STEPS = {
       if (be === 'mcp') { d.setIn(['browser', 'mcp', 'profile'], prof); d.setIn(['browser', 'mcp', 'user_data_dir'], String(b.user_data_dir || '').trim()); }
     });
     if (be === 'mcp' && String(b.token || '').trim()) setEnv('PLAYWRIGHT_MCP_EXTENSION_TOKEN', b.token);
+    if (be === 'chromium') {   // what `autoapply setup` does: the tool's own profile folder, created once (kept if it exists)
+      let dir;
+      try { dir = require('../browser/profile').create(config.settings().browser.profile_dir).dir; }
+      catch (e) { logError('browser profile', e); throw new UserError(`The browser profile could not be created: ${e.message}.`, 'Set browser.profile_dir in settings.yaml to an empty folder of its own (or leave it empty), then click Save again.'); }
+      return { note: `The tool's own browser profile is ready: ${dir}. Log in to your job sites in it once with "autoapply login <site>".` };
+    }
     return {};
   },
   sites(b) {
@@ -186,14 +192,20 @@ const STEPS = {
 };
 
 // ---- status ----
-const KIND = { SUBMITTED: 'Applied', DRY_RUN: 'Practice run (filled, not sent)', NEEDS_YOU: 'Stopped, needs you', SKIPPED: 'Skipped' };
+const KIND = { SUBMITTED: 'Applied', DRY_RUN: 'Practice run (filled, not sent)', NEEDS_YOU: 'Stopped, needs you', SKIPPED: 'Skipped', NOTIFY: 'Notification' };
+// a notification is logged as "<title>: <whole message>"; the page shows only the title (the lists below hold the details)
+function lastText(e) {
+  if (e.kind !== 'NOTIFY') return e.text || '';
+  const title = String(e.text || '').split(': ')[0], m = title.match(/^(\d+) job\(s\) need you$/);
+  return m ? `${m[1]} job${+m[1] === 1 ? ' needs' : 's need'} you: see Questions and Apply later below` : title;
+}
 async function status(bg) {
   const ev = store.events({ days: 7 }), today = store.stamp().day, n = (k, day) => ev.filter(x => x.kind === k && (!day || x.day === day)).length;
   const last = ev[ev.length - 1], Q = require('../answers/questions'), needs = require('../needs-you');
   let background = { on: false }; try { background = await bg.status(); } catch (e) { logError('background status', e); }
   return {
     mode: config.settings().mode,
-    last: last ? { day: last.day, time: last.time, what: KIND[last.kind] || last.kind, site: last.site || '', text: last.text || '' } : null,
+    last: last ? { day: last.day, time: last.time, what: KIND[last.kind] || last.kind, site: last.kind === 'NOTIFY' ? '' : last.site || '', text: lastText(last) } : null,
     applied_today: n('SUBMITTED', today), applied_week: n('SUBMITTED'), practice_today: n('DRY_RUN', today),
     questions: Q.pending().map(e => ({ key: e.key, q: e.q, from_resume: e.source === 'resume', jobs: (e.jobs || []).slice(0, 2).map(j => `${j.site} ${j.company} ${j.title}`.trim()) })),
     needs: require('../needs-you').list().map(x => ({ site: x.site, company: x.company, title: x.title, why: x.why, url: x.url, at: x.at })),

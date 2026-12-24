@@ -42,6 +42,16 @@ test('lock: one pass at a time, stale locks are taken over', () => {
   assert.ok(lock.acquire({ file: f }).ok, 'dead pid');
 });
 
+test('profile: `autoapply login` before any setup creates it once (ensure), later calls keep it', () => {
+  const dir = path.join(HOME, 'browser-profile');
+  assert.throws(() => profile.verify(dir), /no browser profile was set up yet/);
+  const p = profile.ensure(dir);
+  assert.ok(p && p.id); assert.deepStrictEqual(profile.verify(dir), p);
+  assert.strictEqual(profile.ensure(dir), null, 'already set up: nothing created');
+  assert.strictEqual(profile.ensure(path.join(HOME, 'other')), null, 'an existing setup is never replaced by login');
+  assert.ok(!fs.existsSync(path.join(HOME, 'other')));
+});
+
 test('profile: created with a marker, verified, wrong ones refused', () => {
   const dir = path.join(HOME, 'browser-profile'), p = profile.create(dir);
   assert.deepStrictEqual(profile.verify(dir), p);
