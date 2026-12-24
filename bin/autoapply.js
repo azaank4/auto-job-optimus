@@ -8,8 +8,8 @@ const paths = require('../src/paths'), config = require('../src/config'), store 
 const HELP = `auto-job-optimus: background job applications on free LLMs, from your own answers.
 
 Setup
-  autoapply setup                 interactive setup: questionnaire, resume paths, settings, .env, browser profile
-  autoapply login [site]          open the agent's own browser profile to log in to a site (linkedin, naukri, indeed, hirist, foundit)
+  autoapply setup                 interactive setup: questionnaire, resume paths, settings, .env, browser (docs/BROWSER.md)
+  autoapply login [site]          browser.backend chromium: open the agent's own profile to log in to a site (with mcp you use your own Chrome)
   autoapply gmail connect         connect Gmail (Gmail API, OAuth on this machine)
   autoapply doctor                check everything: questionnaire, resume, LLM endpoint, browser, profile, email
 
@@ -38,6 +38,21 @@ const out = s => process.stdout.write(s + '\n');
 
 function ask(rl, q, dflt) {
   return new Promise(res => rl.question(`${q}${dflt != null && dflt !== '' ? ` [${dflt}]` : ''}: `, a => res(a.trim() === '' ? (dflt == null ? '' : String(dflt)) : a.trim())));
+}
+// a question whose answer is not shown while typing (a token)
+function askSecret(rl, q) {
+  return new Promise(res => {
+    const w = rl._writeToOutput, prompt = q + ': ';
+    rl._writeToOutput = s => { if (s.includes(prompt)) w.call(rl, s); };
+    rl.question(prompt, a => { rl._writeToOutput = w; rl.output.write('\n'); res(a.trim()); });
+  });
+}
+// sets KEY=value in a .env file (replacing an earlier line), mode 600; the value is never printed
+function setEnvLine(file, key, value) {
+  let txt = ''; try { txt = fs.readFileSync(file, 'utf8'); } catch { }
+  const re = new RegExp(`^\\s*(export\\s+)?${key}\\s*=.*$`, 'm');
+  txt = re.test(txt) ? txt.replace(re, `${key}=${value}`) : txt.replace(/\n?$/, '\n') + `${key}=${value}\n`;
+  fs.writeFileSync(file, txt, { mode: 0o600 }); try { fs.chmodSync(file, 0o600); } catch { }
 }
 
 async function setup() {
@@ -77,19 +92,32 @@ async function setup() {
       ['resume.updated_path', 'Where will you put an UPDATED resume? (e.g. ~/Downloads/resume.pdf; it wins when newer)'],
     ];
     for (const [k, label, kind] of Qs) set(k, await ask(rl, label, g(k)), kind);
+    // the browser (docs/BROWSER.md)
+    const sdoc = YAML.parseDocument(fs.readFileSync(sf, 'utf8')), sg = k => { const v = sdoc.getIn(k); return v == null ? '' : String(v); };
+    out('\nBrowser (docs/BROWSER.md): "mcp" = your own Chrome through the Playwright Extension (you stay logged in to the job sites);\n"chromium" = a separate browser profile of this tool (you log in once with `autoapply login`).');
+    const be = (await ask(rl, 'Browser: mcp or chromium', sg(['browser', 'backend']) || 'mcp')).toLowerCase() === 'chromium' ? 'chromium' : 'mcp';
+    sdoc.setIn(['browser', 'backend'], be);
+    if (be === 'mcp') {
+      sdoc.setIn(['browser', 'mcp', 'profile'], await ask(rl, 'Chrome profile folder name: the last part of "Profile Path" in chrome://version (e.g. Default or Profile 2)', sg(['browser', 'mcp', 'profile']) || 'Default'));
+      sdoc.setIn(['browser', 'mcp', 'user_data_dir'], await ask(rl, 'Chrome user data folder: "Profile Path" without its last part (Enter = skip this check)', sg(['browser', 'mcp', 'user_data_dir'])));
+      const tok = await askSecret(rl, 'Token from the Playwright Extension (PLAYWRIGHT_MCP_EXTENSION_TOKEN; not shown; Enter = keep the one in .env)');
+      if (tok) { setEnvLine(ef, 'PLAYWRIGHT_MCP_EXTENSION_TOKEN', tok); out(`Token saved in ${ef}.`); }
+    }
+    fs.writeFileSync(sf, String(sdoc), { mode: 0o600 });
     rl.close();
   }
   fs.writeFileSync(qf, String(doc), { mode: 0o600 });
   out(`\nQuestionnaire saved: ${qf}\nOpen it to add skills (skills.years), policies and extra answers: the more it covers, the fewer jobs wait for you.`);
-  const s = config.settings(), prof = require('../src/browser/profile').create(s.browser.profile_dir);
-  out(`Browser profile (dedicated to this agent): ${prof.dir}`);
+  const s = config.settings(), mcp = require('../src/browser/session').backend(s) === 'mcp';
+  if (mcp) out(`Browser: your Chrome profile "${s.browser.mcp.profile}" through the Playwright Extension; the first run pairs it, later runs refuse any other profile.`);
+  else out(`Browser profile (dedicated to this agent): ${require('../src/browser/profile').create(s.browser.profile_dir).dir}`);
   const Qn = config.questionnaire(), w = require('../src/resume/watch').check(Qn);
   if (w.active) {
     const { parseFile } = require('../src/resume/parse'), fu = require('../src/answers/followups');
     try { const t = parseFile(w.active.file).text; const n = fu.save(fu.generate(t, Qn)); out(`Resume found (${w.active.which}, ${t.length} characters). ${n} follow-up question(s) from it: run \`autoapply questions\`.`); }
     catch (e) { out('Resume found but could not be read: ' + e.message); }
   } else out('No resume found yet at the paths given: set resume.current_path in the questionnaire.');
-  out(`\nNext:\n  1. put your FreeLLMAPI base URL and key in ${ef} (see docs/FREELLMAPI.md)\n  2. autoapply login linkedin   (and any other site you enabled in ${sf})\n  3. autoapply doctor\n  4. autoapply run --now        (a dry run: fills forms, never submits)\n  5. autoapply schedule         (run it in the background)`);
+  out(`\nNext:\n  1. put your FreeLLMAPI base URL and key in ${ef} (see docs/FREELLMAPI.md)\n  2. ${mcp ? 'log in to the job sites you enabled in your own Chrome, as usual' : 'autoapply login linkedin   (and any other site you enabled in ' + sf + ')'}\n  3. autoapply doctor\n  4. autoapply run --now        (a dry run: fills forms, never submits)\n  5. autoapply schedule         (run it in the background)`);
 }
 
 async function doctor() {
@@ -105,9 +133,16 @@ async function doctor() {
   if (!llm.configured()) ok(false, 'LLM: LLM_BASE_URL not set in .env (open answers and LLM follow-ups are off)');
   else if (/^replace-|^$/.test(llm.conf().key)) ok(false, `LLM: set LLM_API_KEY in ${paths.env()} (your FreeLLMAPI unified key)`);
   else { try { const p = await llm.ping({ timeoutMs: 30000 }); ok(true, `LLM: ${llm.conf().base} answered in ${p.ms} ms (model ${llm.conf().model})`); } catch (e) { ok(false, 'LLM: ' + e.message); } }
-  try { const { chromium } = require('playwright'); const exe = s.browser.channel ? s.browser.channel : chromium.executablePath(); ok(!!s.browser.channel || fs.existsSync(exe), `browser: ${s.browser.channel || exe}${!s.browser.channel && !fs.existsSync(exe) ? ' (run: npx playwright install chromium)' : ''}`); }
-  catch (e) { ok(false, 'playwright: ' + e.message + ' (run npm install)'); }
-  try { const p = require('../src/browser/profile').verify(s.browser.profile_dir); ok(true, `browser profile: ${p.dir} (verified, id ${p.id.slice(0, 8)}…)`); } catch (e) { ok(false, 'browser profile: ' + e.message); }
+  if (require('../src/browser/session').backend(s) === 'mcp') {
+    const t = process.env.PLAYWRIGHT_MCP_EXTENSION_TOKEN;
+    ok(!!t && !/^replace-/.test(t), t ? 'browser: your Chrome through the Playwright Extension; token set in .env (not shown)' : `browser: PLAYWRIGHT_MCP_EXTENSION_TOKEN is missing in ${paths.env()} (docs/BROWSER.md)`);
+    try { const c = require('../src/browser/chrome-profile').checkConfig(s.browser.mcp); ok(true, `browser: Chrome profile "${c.profile}"${c.name ? ` (${c.name})` : ''}${s.browser.mcp.user_data_dir ? ', Playwright Extension installed in it' : ' (set browser.mcp.user_data_dir to also check its folder)'}`); }
+    catch (e) { ok(false, 'browser: ' + e.message); }
+  } else {
+    try { const { chromium } = require('playwright'); const exe = s.browser.channel ? s.browser.channel : chromium.executablePath(); ok(!!s.browser.channel || fs.existsSync(exe), `browser: ${s.browser.channel || exe}${!s.browser.channel && !fs.existsSync(exe) ? ' (run: npx playwright install chromium)' : ''}`); }
+    catch (e) { ok(false, 'playwright: ' + e.message + ' (run npm install)'); }
+    try { const p = require('../src/browser/profile').verify(s.browser.profile_dir); ok(true, `browser profile: ${p.dir} (verified, id ${p.id.slice(0, 8)}…)`); } catch (e) { ok(false, 'browser profile: ' + e.message); }
+  }
   const en = Object.entries(s.sites).filter(([, v]) => v.enabled).map(([k, v]) => `${k} (cap ${v.daily_cap})`);
   ok(en.length > 0, `sites enabled: ${en.join(', ') || 'none'}; total cap ${s.daily_total_cap}/day; mode: ${s.mode}`);
   if (s.email.method === 'gmail-api') { const g = require('../src/email/gmail-api'); if (!g.connected()) ok(false, 'email: Gmail not connected (autoapply gmail connect)'); else { try { ok(true, 'email: Gmail API as ' + (await g.profile()).emailAddress); } catch (e) { ok(false, 'email: ' + e.message); } } }
@@ -119,7 +154,8 @@ async function doctor() {
 async function login() {
   const site = argv[1] && !argv[1].startsWith('--') ? argv[1] : 'linkedin', S = require('../src/sites').get(site);
   if (!S) throw Error('unknown site: ' + site);
-  const s = config.settings(), { Session } = require('../src/browser/session');
+  const s = config.settings(), { Session, backend } = require('../src/browser/session');
+  if (backend(s) === 'mcp') return out(`The tool uses your own Chrome profile "${s.browser.mcp.profile}" (browser.backend: mcp): log in to ${site} there as you always do${S.loginUrl ? ` (${S.loginUrl})` : ''}. Nothing to do here.`);
   const ses = await new Session(s).open({ headless: false }), p = await ses.tab(S.host);
   await p.goto(S.loginUrl || 'about:blank', { waitUntil: 'domcontentloaded' }).catch(() => { });
   out(`Log in to ${site} in the browser window that opened (the agent's own profile). Close the window when you are done.`);
@@ -171,8 +207,8 @@ async function sitesCmd() {
     const a = reg.get(name); if (!a) throw Error(`no site adapter "${name}" (autoapply sites list)${reg.problems().length ? '; failed to load: ' + reg.problems().map(p => p.file + ': ' + p.error).join('; ') : ''}`);
     if (!a.apply) throw Error(`"${name}" drives its own pass; try: autoapply run --site ${name} --dry --now`);
     const Qn = config.questionnaire(); if (!Qn) throw Error('no questionnaire: run autoapply setup');
-    const w = require('../src/resume/watch').active(Qn), { answers } = require('../src/pass'), { Session } = require('../src/browser/session');
-    const S = await new Session(s).open({ headless: flag('headless') ? true : undefined });
+    const w = require('../src/resume/watch').active(Qn), { answers } = require('../src/pass'), { openSession } = require('../src/browser/session');
+    const S = await openSession(s, { headless: flag('headless') ? true : undefined });
     try {
       const r = await a.pass(S, { A: answers(Qn), prefs: (Qn.preferences || {}), dry: true, test: true, max: 1, urls: [url], deadline: Date.now() + 10 * 60e3, resumeFile: w && w.file });
       return out(JSON.stringify(r, null, 2) + '\n(dry run: nothing was submitted, nothing was recorded)');

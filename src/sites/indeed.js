@@ -39,13 +39,18 @@ function pageCaptcha() { return [...document.querySelectorAll('iframe[src*="hcap
 
 async function formTab(S) {
   for (let i = 0; i < 8; i++) {
-    const f = S.ctx.pages().filter(p => /smartapply\.indeed\.com|indeedapply/.test(p.url())).pop();
+    const f = (await S.pages()).filter(p => /smartapply\.indeed\.com|indeedapply/.test(p.url())).pop();
     if (f) { try { await f.waitForLoadState('domcontentloaded', { timeout: 15000 }); } catch { } await sleep(2000); return f; }
     await sleep(2500);
   }
   return null;
 }
-async function closeForms(S) { for (const p of S.ctx.pages().filter(p => /smartapply\.indeed\.com|indeedapply/.test(p.url()))) { p.on('dialog', d => d.accept().catch(() => { })); try { if (S.ctx.pages().length > 1) await p.close({ runBeforeUnload: false }); else await p.goBack({ timeout: 10000 }); } catch { } } }
+async function closeForms(S) {
+  for (const p of (await S.pages()).filter(p => /smartapply\.indeed\.com|indeedapply/.test(p.url()))) {
+    if (p.on) p.on('dialog', d => d.accept().catch(() => { }));
+    try { if ((await S.pages()).length > 1) await S.closeTab(p); else await p.goBack({ timeout: 10000 }); } catch { }
+  }
+}
 
 async function pass(S, ctx) {
   const r = C.newResult('indeed', ctx.dry), seen = C.seenFor('indeed', ctx.dry), prefs = ctx.prefs || {};

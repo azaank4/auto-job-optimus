@@ -109,16 +109,23 @@ const clickStep = function clickStep(arg) {
   b.scrollIntoView({ block: 'center' }); b.click(); return true;
 };
 
-// In Node: a file box that asks for a resume / CV gets the active resume file (Playwright sets files outside the page)
-async function uploadResume(page, resumePath, root) {
-  if (!resumePath) return 0;
-  const sel = (root ? root + ' ' : '') + 'input[type="file"]';
+// in the page: numbers the empty file boxes that ask for a resume / CV (data-autoapply-upload="0", "1", ...)
+function pageMarkUploads(arg) {
   let n = 0;
-  for (const h of await page.$$(sel)) {
-    const info = await h.evaluate(f => ({ empty: !f.files || !f.files.length, text: ((f.closest('label, div, section') || {}).innerText || '') + ' ' + (f.name || '') + ' ' + (f.id || '') + ' ' + (f.accept || '') }));
-    if (!info.empty || !/resume|cv|curriculum/i.test(info.text) || /cover/i.test(info.text)) continue;
-    await h.setInputFiles(resumePath); n++;
+  for (const f of document.querySelectorAll((arg && arg.root ? arg.root + ' ' : '') + 'input[type="file"]')) {
+    f.removeAttribute('data-autoapply-upload');
+    if (f.tagName !== 'INPUT') continue;
+    const empty = !f.files || !f.files.length, text = ((f.closest('label, div, section') || {}).innerText || '') + ' ' + (f.name || '') + ' ' + (f.id || '') + ' ' + (f.accept || '');
+    if (!empty || !/resume|cv|curriculum/i.test(text) || /cover/i.test(text)) continue;
+    f.setAttribute('data-autoapply-upload', String(n++));
   }
   return n;
 }
-module.exports = { fillStep, clickStep, uploadResume };
+// In Node: a file box that asks for a resume / CV gets the active resume file (set from outside the page, on either backend)
+async function uploadResume(page, resumePath, root) {
+  if (!resumePath) return 0;
+  const n = await page.evaluate(pageMarkUploads, { root: root || '' });
+  for (let i = 0; i < n; i++) await page.setInputFiles(`input[data-autoapply-upload="${i}"]`, resumePath);
+  return n;
+}
+module.exports = { fillStep, clickStep, uploadResume, pageMarkUploads };

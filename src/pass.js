@@ -6,7 +6,7 @@ const config = require('./config'), store = require('./store'), paths = require(
 const Q = require('./answers/questions'), followups = require('./answers/followups'), open = require('./answers/open');
 const needs = require('./needs-you'), notify = require('./notify'), watch = require('./resume/watch'), facts = require('./resume/facts');
 const sites = require('./sites'), llm = require('./llm'), outbox = require('./email/outbox'), email = require('./email');
-const { Session } = require('./browser/session');
+const { openSession } = require('./browser/session');
 
 function inHours(spec, now = new Date()) {
   const m = String(spec || '').match(/^(\d{1,2}):(\d\d)\s*-\s*(\d{1,2}):(\d\d)$/); if (!m) return true;
@@ -63,7 +63,8 @@ async function run(opts = {}) {
       if (site.applies && left <= 0) { report.notes.push(`${name}: daily cap reached`); continue; }
       if (Date.now() > deadline) { report.notes.push(`${name}: pass time limit reached`); break; }
       if (!S) {
-        S = opts.session || await new Session(settings).open({ headless: opts.headless });
+        S = opts.session || await openSession(settings, { headless: opts.headless });
+        for (const n of S.notes || []) report.notes.push('browser: ' + n);
         killer = setTimeout(() => { S.halted = true; S.close(); }, limitMs + 2 * 60e3); killer.unref && killer.unref();
       }
       const ctx = { A, prefs, dry, max: Math.max(1, Math.min(+opts.max || +settings.per_pass_max || 3, site.applies ? left : 10)), deadline, resumeFile: rw.active && rw.active.file,

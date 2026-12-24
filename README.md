@@ -17,7 +17,7 @@ answers and your resume**. It never invents an answer: a question it cannot answ
 | **Answers** | From your `questionnaire.yaml` (CTC, notice period, cities, authorization, years per skill, policies...), then answers you gave later, then facts from your resume for open questions ("Describe a project...") written by the LLM and **checked by code** (no invented numbers or names, no employer/client names, length limits) |
 | **Asks you** | Questions it could not answer (`autoapply questions`), follow-up questions generated from your resume (skills without years, missing fields), and a "needs you" list of jobs it stopped on. Your answer is reused everywhere and the stopped jobs are retried |
 | **Resume** | Reads PDF / DOCX / TeX / TXT. You give two paths: where your resume is now, and where an updated one will appear (e.g. your Downloads folder). The newer one wins; a change rebuilds the facts and the follow-ups |
-| **Browser** | Playwright on a **dedicated browser profile** that is verified before every run (marker file + id, never your everyday profile, never a profile another browser has open). Your logins are kept in that profile |
+| **Browser** | **Your own Chrome** (default), through the Playwright MCP server and its Chrome extension: you stay logged in, nothing to log in to again. The tool checks every run that it is connected to the Chrome profile you chose, works only in tabs it opens, and closes only those ([docs/BROWSER.md](docs/BROWSER.md)). Or (`browser.backend: chromium`) a **dedicated browser profile** of the tool, verified before every run |
 | **Background** | A pass every N minutes via systemd (Linux), launchd (macOS) or Task Scheduler (Windows), or `autoapply daemon`. One pass at a time, a time limit per pass, daily caps per site and in total |
 | **Email** | Sends through the Gmail API or SMTP with an app password. Outreach to recruiter addresses written in job posts you applied to, one follow-up after N days, all through an outbox with **approve mode**, an allow-list and a daily cap. **Optional, off by default:** read-only email reading (IMAP with an app password, or the Gmail API) to find jobs in job-alert emails and notice replies |
 | **Notifies** | Desktop notification, optional email to yourself, optional Telegram bot; a daily summary |
@@ -27,15 +27,16 @@ answers and your resume**. It never invents an answer: a question it cannot answ
 ```bash
 git clone <this repository> && cd auto-job-optimus
 npm install                      # playwright + yaml; nothing else
-npx playwright install chromium  # or set browser.channel: chrome in settings.yaml to use an installed Chrome/Edge
-node bin/autoapply.js setup      # questionnaire, resume paths, settings, .env, dedicated browser profile
+node bin/autoapply.js setup      # questionnaire, resume paths, settings, .env, browser (your Chrome profile + extension token)
 ```
 
 1. **LLM**: run FreeLLMAPI (see [docs/FREELLMAPI.md](docs/FREELLMAPI.md)) and put its URL and your unified key in `~/.auto-job-optimus/.env`
    (`LLM_BASE_URL=http://localhost:3001/v1`, `LLM_API_KEY=...`, `LLM_MODEL=auto`). Any other OpenAI-compatible endpoint works too.
 2. **Questionnaire**: open `~/.auto-job-optimus/questionnaire.yaml` and fill it in (see [templates/questionnaire.example.yaml](templates/questionnaire.example.yaml)).
    The more it covers, the fewer jobs wait for you. `autoapply questions` asks the follow-ups from your resume.
-3. **Log in** to each site you enable, in the agent's own browser: `autoapply login linkedin` (a window opens; log in; close it).
+3. **Browser**: install the Playwright Extension in your Chrome profile, copy its token, and find the profile's folder name in
+   `chrome://version`: step by step in [docs/BROWSER.md](docs/BROWSER.md). Log in to the job sites in that Chrome as you always do.
+   (With `browser.backend: chromium` instead: `npx playwright install chromium`, then `autoapply login linkedin` for each site.)
 4. **Check**: `autoapply doctor`, then `autoapply ask "What is your notice period?"` to see how it would answer.
 5. **Dry run**: `autoapply run --now` fills real forms and stops before Submit. Read the result with `autoapply report`.
 6. **Background**: `autoapply schedule` prints the commands for your OS.
@@ -71,7 +72,7 @@ scheduler / daemon ──> autoapply run
   2. waiting open questions -> answered from resume facts (LLM + code check) when possible
   3. email reading (optional, off by default; read-only IMAP or Gmail API): job-alert links tried first; replies mark recruiters as answered
   4. for each enabled site under its daily cap:
-       verify the dedicated profile -> Playwright persistent context
+       your Chrome via Playwright MCP (profile checked, own tabs only) | or the dedicated Chromium profile (verified)
        search -> read job -> fit check (preferences) -> open the form
        fill each step from your answers ─┬─ every question covered -> Submit (live) / stop before Submit (dry-run)
                                          └─ a question not covered -> stop, discard, job -> needs-you list, question -> your list
@@ -81,8 +82,9 @@ scheduler / daemon ──> autoapply run
 ```
 
 Code map: `src/answers/matcher.js` (the question matcher, also injected into pages), `src/answers/open.js` (open answers + the code
-check), `src/answers/followups.js`, `src/answers/questions.js`, `src/resume/` (parse, facts, watch), `src/browser/` (profile check,
-session, the shared form filler), `src/sites/` (one module per portal; `adapter.js` the adapter interface, `form-adapter.js` the
+check), `src/answers/followups.js`, `src/answers/questions.js`, `src/resume/` (parse, facts, watch), `src/browser/` (the two
+backends: `mcp-session.js` + `mcp-client.js` + `chrome-profile.js` for your Chrome, `session.js` + `profile.js` for Chromium; the
+shared form filler), `src/sites/` (one module per portal; `adapter.js` the adapter interface, `form-adapter.js` the
 YAML adapter, `index.js` the registry with your own adapters), `src/email/` (outbox, Gmail API, SMTP, alerts, MIME),
 `src/pass.js`, `src/daemon.js`, `src/caps.js`, `src/lock.js`, `src/notify.js`, `bin/autoapply.js`.
 
@@ -93,9 +95,9 @@ Everything personal lives in **`AUTOAPPLY_HOME`** (default `~/.auto-job-optimus`
 | File | What |
 |---|---|
 | `questionnaire.yaml` | Your answers: personal, work (years, notice), compensation (current/expected/minimum CTC, lakhs), location (cities, relocation, remote), authorization, skills (years per skill, skills you lack, policy for unlisted skills), languages, education, preferences (keywords, title filters, max years asked), policies (contract, shifts, bond, privacy-policy boxes), pitch, extra answers, resume paths |
-| `settings.yaml` | `mode` (dry-run/live), interval, active hours, per-pass max, time limit, daily caps (total + per site), browser (profile dir, headless, channel), LLM options, email (method, approve mode, cap, allowed recipients, follow-up days, optional reading: `email.read`), notifications, privacy. Defaults: [templates/settings.example.yaml](templates/settings.example.yaml) |
-| `.env` | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`; Gmail OAuth client or SMTP app password; `EMAIL_IMAP_PASSWORD` (optional reading); Telegram bot token. Template: [.env.example](.env.example) |
-| `browser-profile/` | The agent's own browser profile (your portal logins) |
+| `settings.yaml` | `mode` (dry-run/live), interval, active hours, per-pass max, time limit, daily caps (total + per site), browser (`backend`: mcp or chromium; `mcp.profile`, `mcp.user_data_dir`; for chromium: profile dir, headless, channel), LLM options, email (method, approve mode, cap, allowed recipients, follow-up days, optional reading: `email.read`), notifications, privacy. Defaults: [templates/settings.example.yaml](templates/settings.example.yaml) |
+| `.env` | `PLAYWRIGHT_MCP_EXTENSION_TOKEN` (your Chrome, docs/BROWSER.md); `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`; Gmail OAuth client or SMTP app password; `EMAIL_IMAP_PASSWORD` (optional reading); Telegram bot token. Template: [.env.example](.env.example) |
+| `browser-profile/` | `chromium` backend only: the agent's own browser profile (your portal logins) |
 | `state/` | Questions, needs-you list, caps, seen jobs, outbox, facts, Gmail token (all mode 600) |
 | `logs/events.jsonl` | Every application, dry run, stop, email and notification |
 
@@ -106,7 +108,9 @@ Everything personal lives in **`AUTOAPPLY_HOME`** (default `~/.auto-job-optimus`
 - **Never invents answers.** The matcher returns "not covered" unless your questionnaire, your own later answers or a resume fact
   (checked by code) gives the answer. A skill you did not list is asked, not guessed (`unlisted_skill_policy: ask`).
 - **Daily caps** per site and in total, a per-pass maximum, human-like pauses, one pass at a time, a time limit per pass.
-- **Dedicated browser profile**, verified every run; the agent refuses to run on your everyday browser profile or a locked one.
+- **Browser**: with your Chrome (default), every run checks that the connected Chrome is the profile you chose and refuses to run on
+  another one; the tool works only in tabs it opens and closes only those; the extension token stays in `.env` and is never printed or
+  logged. With `browser.backend: chromium`, a dedicated profile verified every run; it refuses your everyday profile or a locked one.
 - **Email reading** is off unless you turn it on, and read-only (EXAMINE + BODY.PEEK; commands that change the mailbox are refused in code).
 - **Email**: only to your allow-list, recruiter addresses written in job posts the agent read, or yourself; approve mode on by default;
   a daily cap; one outreach and at most one follow-up per address; nothing is sent in dry-run mode.
@@ -116,19 +120,13 @@ Everything personal lives in **`AUTOAPPLY_HOME`** (default `~/.auto-job-optimus`
   of course, to the portals you apply on.
 - **Terms of service**: automating job portals may break their terms; you are responsible for your use.
 
-## Playwright MCP
-
-The agent drives the browser with Playwright directly (fixed scripts, no model writes browser code). If you also want an MCP-capable
-assistant to look at the same logged-in sessions, point the Playwright MCP server at the same dedicated profile **while no pass is
-running** (the profile lock prevents two browsers on one profile):
-`npx @playwright/mcp@latest --user-data-dir ~/.auto-job-optimus/browser-profile`.
-
 ## Tests
 
 `npm test` runs the unit and integration tests (no network, no job site): answer selection, the open-answer code check, caps, the
 lock, profile verification, the outbox/email rules, SMTP protocol, MIME, read-only IMAP reading (a fake IMAP server on 127.0.0.1), resume parsing, follow-ups, a whole pass with a fake site, your own site adapters (loading,
-a broken file skipped, caps, the needs-you list), and (when a Playwright browser is installed) the real form filler and the YAML
-adapter on local fake application forms.
+a broken file skipped, caps, the needs-you list), the Playwright MCP backend against a fake MCP server (the protocol, the token never
+shown, the profile checks, own tabs only, the adapters on scripted pages), and (when a Playwright browser is installed) the real form
+filler and the YAML adapter on local fake application forms. How to add tests: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Status
 
@@ -140,6 +138,7 @@ adapter on local fake application forms.
 | Foundit | experimental, read-only |
 | Gmail API (send, optional read), SMTP (send) | implemented; test with your own account in approve mode first |
 | IMAP reading with an app password (optional, off by default, read-only) | implemented, tested against a local fake IMAP server; check with `autoapply doctor` |
+| Your Chrome through Playwright MCP (default browser) | implemented, tested against a fake MCP server; **not yet tried with the real extension** |
 
 ## License
 

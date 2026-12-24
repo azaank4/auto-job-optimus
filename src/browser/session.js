@@ -1,4 +1,5 @@
 'use strict';
+// The "chromium" browser backend (settings.browser.backend: chromium); openSession() below picks the backend.
 // One browser session on the dedicated profile (Playwright, persistent context). The profile is verified before launch
 // (src/browser/profile.js); logins you made with `autoapply login` are reused. Only fixed page scripts from this repository run in
 // the pages: no model writes browser code.
@@ -53,7 +54,19 @@ class Session {
     }
   }
   async screenshot(page, file) { try { await page.screenshot({ path: file, fullPage: false }); return file; } catch { return null; } }
+  // every tab of this dedicated browser (all are the tool's own), and closing one
+  async pages() { return this.ctx ? this.ctx.pages() : []; }
+  async closeTab(page) { try { await page.close({ runBeforeUnload: false }); return true; } catch { return false; } }
   async close() { try { if (this.ctx) await this.ctx.close(); } catch { } this.ctx = null; }
 }
 const HALTED = 'the pass was stopped at its time limit';
-module.exports = { Session, inject, sleep, jitter, HALTED };
+
+// settings.browser.backend: "mcp" (default: your own Chrome through the Playwright MCP extension, src/browser/mcp-session.js) or
+// "chromium" (this file: a dedicated Playwright profile). Both offer the same page steps to the site adapters.
+const backend = settings => ((settings.browser || {}).backend === 'chromium' ? 'chromium' : 'mcp');
+function openSession(settings, opts = {}) {
+  if (backend(settings) === 'chromium') return new Session(settings).open(opts);
+  const { McpSession } = require('./mcp-session');
+  return new McpSession(settings).open(opts);
+}
+module.exports = { Session, openSession, backend, inject, sleep, jitter, HALTED };

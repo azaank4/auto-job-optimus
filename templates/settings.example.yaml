@@ -24,6 +24,18 @@ sites:
   # extra: [ ~/my-adapters/acme-careers.yaml ]
 
 browser:
+  # mcp:      your own Chrome, through the Playwright MCP server and its "Playwright Extension" (docs/BROWSER.md). You stay logged in
+  #           to the job sites. Needs PLAYWRIGHT_MCP_EXTENSION_TOKEN in .env.
+  # chromium: a separate browser profile of this tool (the settings below mcp:), you log in once with `autoapply login`.
+  backend: mcp
+  mcp:
+    profile: "Default"          # the profile FOLDER name: the last part of "Profile Path" in chrome://version (e.g. "Profile 2")
+    user_data_dir: ""           # optional: "Profile Path" without its last part; then the folder and the extension in it are checked too
+    check_port: 47913           # this machine's port for the tool's own profile-check page (local storage is kept per port)
+    timeout_seconds: 90         # longest wait for one browser step
+    command: ""                 # empty = npx -y @playwright/mcp@latest (needs Node.js; downloads the server on first use)
+    args: []
+  # --- chromium backend only ---
   profile_dir: ""               # empty = <AUTOAPPLY_HOME>/browser-profile (a DEDICATED profile, never your everyday one)
   headless: false               # true once you have logged in to every site with `autoapply login`
   channel: ""                   # "" = bundled Chromium; "chrome" or "msedge" = an installed browser (still the dedicated profile)

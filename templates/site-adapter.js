@@ -11,7 +11,8 @@
 //
 // What you get:
 //   S          the browser session: S.goto(page, url), S.eval(page, fn, arg) runs fn in the page
-//   page       this site's tab (a Playwright page: page.fill, page.click, page.setInputFiles, page.evaluate, ...)
+//   page       this site's tab: page.fill, page.click, page.setInputFiles, page.evaluate, page.url() work on both browser
+//              backends (your Chrome through Playwright MCP, or the chromium profile); other Playwright calls on chromium only
 //   ctx.A      your answers (firstName, lastName, name, email, phone, city, country, linkedin, github, totalYears, noticeDays, ...)
 //   ctx.prefs  your preferences (search_keywords, ...);  ctx.dry  true in dry-run mode;  ctx.resumeFile  the resume file or undefined
 module.exports = {
@@ -52,7 +53,7 @@ module.exports = {
     if (ctx.dry) return { status: 'dry', filled };                // dry run: stop BEFORE the final Submit
     return { status: 'stopped', why: '__NAME__: apply() is not written yet', filled };
     // await page.click('button[type=submit]');
-    // const ok = await page.getByText('Thank you for applying').isVisible().catch(() => false);
+    // const ok = await S.eval(page, () => /thank you for applying/i.test(document.body.innerText));
     // return ok ? { status: 'submitted', filled } : { status: 'unconfirmed', why: 'no confirmation shown', filled };
   },
 };

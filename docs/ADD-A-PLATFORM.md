@@ -156,8 +156,20 @@ load, default 2500), `jobs.urls`, `jobs.list_url`, `jobs.link_selector`, `jobs.m
 | `apply(S, page, job, ctx)` | fill the form and return an outcome |
 | `pass(S, ctx)` | instead of search/read/apply: run the whole pass yourself (what the built-in sites do) |
 
-`S` is the browser session (`S.goto(page, url)`, `S.eval(page, fn, arg)`); `page` is a Playwright page; `ctx.A` holds your answers,
-`ctx.prefs` your preferences, `ctx.dry` is true in dry-run mode, `ctx.resumeFile` is your active resume file.
+`ctx.A` holds your answers, `ctx.prefs` your preferences, `ctx.dry` is true in dry-run mode, `ctx.resumeFile` is your active resume
+file. `S` is the browser session and `page` the site's tab. Your adapter runs on both browser backends ([docs/BROWSER.md](BROWSER.md):
+your own Chrome through Playwright MCP, the default, or the tool's own Chromium profile) when it uses only these page steps:
+
+| Page step | |
+|---|---|
+| `S.goto(page, url)` | open an address in the site's tab |
+| `S.eval(page, fn, arg)` / `page.evaluate(fn, arg)` | run `fn(arg)` in the page and return its result (plain data). `fn` must be self-contained: it cannot use variables from your file |
+| `page.click(selector)`, `page.fill(selector, text)` | click an element, type into a field |
+| `page.setInputFiles(selector, file)` | put a file (your resume) into a file box |
+| `page.url()`, `page.goBack()`, `page.bringToFront()` | the tab's address, back one page, bring the tab to the front |
+| `S.pages()`, `S.closeTab(page)` | the tool's own tabs (with pop-ups they opened), and closing one of them |
+
+Other Playwright calls (`page.getByText`, `page.locator`, `page.$$`, ...) work on the `chromium` backend only.
 
 The outcome of `apply` is `{ status, why?, asked?, filled? }`:
 
@@ -190,7 +202,7 @@ module.exports = {
     }
     if (ctx.dry) return { status: 'dry', filled };
     await page.click('#submit');
-    const ok = await page.getByText('Thank you').isVisible().catch(() => false);
+    const ok = await S.eval(page, () => /thank you/i.test(document.body.innerText));
     return ok ? { status: 'submitted', filled } : { status: 'unconfirmed', why: 'no thank-you message', filled };
   },
 };
