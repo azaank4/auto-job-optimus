@@ -3,6 +3,17 @@
   "version": "0.1.0",
   "description": "A self-hosted job application agent that runs in the background on free LLMs (any OpenAI-compatible endpoint, e.g. FreeLLMAPI), fills job portal forms from your own answers and resume, and never invents an answer.",
   "license": "MIT",
+  "repository": "github:azaank4/auto-job-optimus",
+  "keywords": [
+    "job-application",
+    "automation",
+    "llm",
+    "playwright",
+    "playwright-mcp",
+    "linkedin",
+    "naukri",
+    "self-hosted"
+  ],
   "private": true,
   "bin": {
     "autoapply": "bin/autoapply.js"

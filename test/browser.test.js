@@ -4,7 +4,6 @@
 const test = require('node:test'), assert = require('node:assert');
 const fs = require('fs'), path = require('path');
 const { tempHome, Q } = require('./helpers'); const HOME = tempHome();
-if (!process.env.PLAYWRIGHT_BROWSERS_PATH && fs.existsSync('/opt/ms-playwright')) process.env.PLAYWRIGHT_BROWSERS_PATH = '/opt/ms-playwright';
 const config = require('../src/config'), profile = require('../src/browser/profile');
 const { Session } = require('../src/browser/session'), { runSteps } = require('../src/sites/common');
 

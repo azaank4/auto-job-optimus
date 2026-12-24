@@ -1,12 +1,24 @@
 # auto-job-optimus
 
-> **New here, or never used a terminal? Start with [docs/START-HERE.md](docs/START-HERE.md):** double-click one Start file for your
-> system (Windows, macOS, Linux) and answer simple questions on a page in your browser.
-
 A self-hosted job application agent that runs **in the background on your own machine**, on **free LLMs** (any OpenAI-compatible
 endpoint; built for [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi)), and fills job portal forms **only from your own
 answers and your resume**. It never invents an answer: a question it cannot answer stops that application, the job goes to your
 "needs you" list and you get a notification with the exact question.
+
+> **New here, or never used a terminal? Start with [docs/START-HERE.md](docs/START-HERE.md):** double-click one Start file for your
+> system (Windows, macOS, Linux) and answer simple questions on a page in your browser.
+
+> **Status: early release (0.1.0).** Everything is tested offline (fake servers and local fake pages), but these parts have
+> **not been tried on real sites or accounts yet**:
+> - the job sites: LinkedIn, Naukri, Indeed, Hirist, Foundit, and your own YAML/JavaScript site adapters on a real career page
+> - your Chrome through the real Playwright extension
+> - real email accounts: Gmail API, SMTP sending, IMAP reading
+> - a real LLM endpoint (FreeLLMAPI or another) for open answers
+> - the Start files and the background switch on real Windows, macOS and Linux desktops; desktop and Telegram notifications
+>
+> Details per part: [SCOPE.md](SCOPE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Security: [SECURITY.md](SECURITY.md).
+
+**Demo:** a demo video is in [docs/demo.md](docs/demo.md).
 
 > **Read this first.** Automating job portals may break their terms of service, and accounts can be restricted for it. You are
 > responsible for how you use this tool. It starts in **dry-run mode** (fills forms, never submits), with low daily caps, and
@@ -153,7 +165,10 @@ commands, the launchers' network use). How to add tests: [CONTRIBUTING.md](CONTR
 | IMAP reading with an app password (optional, off by default, read-only) | implemented, tested against a local fake IMAP server; check with `autoapply doctor` |
 | Your Chrome through Playwright MCP (default browser) | implemented, tested against a fake MCP server; **not yet tried with the real extension** |
 | Start launchers, setup and status page, background on/off from the page | implemented, the page tested offline; **the launchers and the background switch not yet tried on real Windows, macOS and Linux desktops** |
+| Your own platforms (YAML or JavaScript adapters) | tested offline on local fake forms; **no real career site tried yet** |
+
+More detail and the open decisions: [SCOPE.md](SCOPE.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Report security problems privately: [SECURITY.md](SECURITY.md).
