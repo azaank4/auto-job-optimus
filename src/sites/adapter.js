@@ -29,7 +29,7 @@ const rules = require('../rules');
 const { jitter } = require('../browser/session');
 const C = require('./common');
 
-const NAME = /^[a-z][a-z0-9-]{1,30}$/;
+const NAME = /^[a-z][a-z0-9-]{1,30}$/, RESERVED = ['extra'];   // settings.sites.extra lists more adapter files
 const STATUSES = ['submitted', 'dry', 'questions', 'needs_user', 'stopped', 'unconfirmed', 'skipped'];
 const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const hostRe = h => h instanceof RegExp ? h : new RegExp('(^|\\.)' + esc(String(h).replace(/^https?:\/\//, '').replace(/\/.*$/, '')) + '$', 'i');
@@ -38,6 +38,7 @@ const hostRe = h => h instanceof RegExp ? h : new RegExp('(^|\\.)' + esc(String(
 function define(a, { source = 'built-in' } = {}) {
   if (!a || typeof a !== 'object') throw Error('an adapter must export an object');
   if (!NAME.test(String(a.name || ''))) throw Error(`name must be lower case letters, digits or '-' (got ${JSON.stringify(a.name)})`);
+  if (RESERVED.includes(a.name)) throw Error(`"${a.name}" is reserved (settings.sites.${a.name}); choose another name`);
   if (!a.host || !(a.host instanceof RegExp || typeof a.host === 'string')) throw Error('host must be a RegExp or a host name');
   const full = typeof a.pass === 'function', simple = typeof a.apply === 'function';
   if (!full && !simple) throw Error('an adapter needs apply(S, page, job, ctx) (with search/read) or pass(S, ctx)');
@@ -101,4 +102,4 @@ function loop(a) {
     return r;
   };
 }
-module.exports = { define, outcome, loop, hostRe, NAME, STATUSES };
+module.exports = { define, outcome, loop, hostRe, NAME, RESERVED, STATUSES };

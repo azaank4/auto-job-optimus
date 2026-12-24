@@ -1,0 +1,45 @@
+# __NAME__: a config-only site adapter for auto-job-optimus (created by `autoapply sites new __NAME__ --yaml`).
+# For simple career pages and applicant-tracking forms (Greenhouse, Lever, Workday style): no code, only addresses and CSS selectors.
+# Guide with a worked example: docs/ADD-A-PLATFORM.md
+#
+#   Try it on one job, it fills the form and never submits:  autoapply sites test __NAME__ --url <a job address>
+#   Turn it on in settings.yaml:                                sites: { __NAME__: { enabled: true, daily_cap: 5 } }
+#
+# The same daily caps, dry-run mode, needs-you list and questions apply as for the built-in sites.
+
+name: __NAME__
+host: jobs.example.com                       # the site's host name
+# url_pattern: "jobs\\.example\\.com/acme/jobs/\\d+"   # optional regular expression: which addresses are job pages of this site
+# company: Acme                              # optional: the company name when the page does not show it
+# login_url: https://jobs.example.com/login  # optional: what `autoapply login __NAME__` opens
+
+# Where jobs come from (both optional): fixed job addresses, and/or a list page whose links are followed.
+jobs:
+  urls: []
+  # list_url: https://jobs.example.com/acme
+  # link_selector: "a[href*='/jobs/']"
+  # max: 20
+
+# Reading the job page (optional; these are the defaults). The title is checked against your preferences.
+job:
+  title: h1
+  # company: .company-name
+  # description: "#content"
+  # applied_text: "you have already applied"     # page text meaning: applied before (skipped)
+  # signed_out_text: "sign in to apply"          # page text meaning: log in first (`autoapply login __NAME__`)
+
+apply:
+  # button: "#apply_button"                    # optional: what to click to open the form
+  form: form                                   # the form element
+  # Fields: CSS selector -> an answer name from your questionnaire (firstName, lastName, name, email, phone, city, country,
+  # linkedin, github, portfolio, currentCompany, currentTitle, totalYears, noticeDays, expectedCtc, currentCtc, ...),
+  # `resume` for the resume file, or { value: "fixed text" }. A missing answer stops the job and puts it on your needs-you list.
+  fields:
+    "#first_name": firstName
+    "#last_name": lastName
+    "#email": email
+    "#phone": phone
+    # "#resume": resume
+  fill_other_questions: true                   # answer the remaining questions from your answers (an unknown one stops the job)
+  submit: "#submit_app"                        # the Submit button (never pressed in a dry run)
+  success_text: "Thank you for applying"       # page text that confirms the application was sent

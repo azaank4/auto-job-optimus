@@ -56,6 +56,56 @@ test('fills a multi-step form from the answers: dry run, unknown question, live 
   } finally { await S.close(); }
 });
 
+// a Greenhouse-style career page: the form opens with an Apply button; the notice period is left to the shared form filler
+const CAREERS = `<!doctype html><html><head><title>Careers at Acme</title></head><body>
+<h1 class="app-title">Backend Engineer</h1><div class="company-name">Acme</div><div id="content">Build Python services. 2+ years of experience.</div>
+<a id="apply_button" href="#app" onclick="document.getElementById('application_form').hidden = false">Apply for this job</a>
+<form id="application_form" hidden>
+ <label for="first_name">First Name *</label><input id="first_name" required>
+ <label for="last_name">Last Name *</label><input id="last_name" required>
+ <label for="email">Email *</label><input id="email" type="email" required>
+ <label for="notice">Notice period *</label><select id="notice" required><option value="">Select</option><option value="0">Immediate</option><option value="30">1 Month</option><option value="90">3 Months</option></select>
+ <button id="submit_app" type="submit">Submit Application</button>
+</form>
+<script>
+ application_form.onsubmit = e => { e.preventDefault(); window.__sent = { fn: first_name.value, ln: last_name.value, em: email.value, np: notice.value };
+   application_form.remove(); document.body.insertAdjacentHTML('beforeend', '<p>Thank you for applying to Acme.</p>'); };
+</script></body></html>`;
+
+test('the YAML adapter on a local career page: dry run stops before Submit, live submits, a missing answer stops', { skip, timeout: 120000 }, async () => {
+  const file = path.join(HOME, 'careers.html'); fs.writeFileSync(file, CAREERS);
+  const { fromConfig } = require('../src/sites/form-adapter');
+  const cfg = fields => ({ name: 'acme-careers', host: 'boards.example.com', url_pattern: 'careers\\.html$', wait_ms: 500,
+    job: { title: 'h1.app-title', company: '.company-name', description: '#content' },
+    apply: { button: '#apply_button', form: '#application_form', fields, submit: '#submit_app', success_text: 'Thank you for applying' } });
+  const site = fromConfig(cfg({ '#first_name': 'firstName', '#last_name': 'lastName', '#email': 'email' }), { source: 'test' });
+  const settings = config.merge(config.settings(), { browser: { headless: true } });
+  profile.create(settings.browser.profile_dir);
+  const S = await new Session(settings).open({ headless: true });
+  const sent = async () => { for (const p of S.ctx.pages()) { const v = await p.evaluate(() => window.__sent || null).catch(() => null); if (v) return v; } return null; };
+  try {
+    const url = 'file://' + file, A = config.toAnswers(Q()), prefs = Q().preferences;
+    const ctx = dry => ({ A, prefs, dry, max: 1, urls: [url], deadline: Date.now() + 60e3 });
+
+    const d = await site.pass(S, ctx(true));
+    assert.deepStrictEqual([d.dryRuns.length, d.submitted.length, d.needsYou.length], [1, 0, 0], JSON.stringify(d.needsYou));
+    assert.strictEqual(d.dryRuns[0].title, 'Backend Engineer');
+    assert.ok(d.dryRuns[0].filled.some(f => f.q === '#first_name' && f.a === 'Robin'));
+    assert.ok(d.dryRuns[0].filled.some(f => /notice period/i.test(f.q) && f.a === '1 Month'), 'the shared filler answered the rest');
+    assert.strictEqual(await sent(), null, 'a dry run never submits');
+
+    const live = await site.pass(S, ctx(false));
+    assert.deepStrictEqual([live.submitted.length, live.needsYou.length], [1, 0], JSON.stringify(live.needsYou));
+    assert.deepStrictEqual(await sent(), { fn: 'Robin', ln: 'Sample', em: 'robin.sample@example.com', np: '30' });
+
+    // a field mapped to an answer the questionnaire does not have (portfolio): stopped, on the needs-you list, nothing guessed
+    const gap = fromConfig(cfg({ '#first_name': 'portfolio' }), { source: 'test' });
+    const g = await gap.pass(S, { ...ctx(true), test: true });
+    assert.strictEqual(g.dryRuns.length, 0);
+    assert.match(g.needsYou[0].why, /no value for "portfolio"/);
+  } finally { await S.close(); }
+});
+
 test('the browser refuses to start on a profile that is not the agent\'s', { skip }, async () => {
   const settings = config.merge(config.settings(), { browser: { profile_dir: path.join(HOME, 'not-ours') } });
   await assert.rejects(new Session(settings).open({ headless: true }), /not the one set up/);

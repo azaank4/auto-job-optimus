@@ -18,6 +18,10 @@ sites:
   indeed:   { enabled: false, daily_cap: 10 }    # experimental
   hirist:   { enabled: false, daily_cap: 10 }    # experimental
   foundit:  { enabled: false, daily_cap: 0 }     # experimental, read-only: lists jobs, never applies
+  # Your own sites (docs/ADD-A-PLATFORM.md): files in <AUTOAPPLY_HOME>/sites/ are found by themselves; list files or folders kept
+  # elsewhere under extra. Each one runs only when enabled here, with its own daily cap, e.g.
+  # acme-careers: { enabled: true, daily_cap: 5 }
+  # extra: [ ~/my-adapters/acme-careers.yaml ]
 
 browser:
   profile_dir: ""               # empty = <AUTOAPPLY_HOME>/browser-profile (a DEDICATED profile, never your everyday one)

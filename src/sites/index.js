@@ -2,7 +2,7 @@
 // The site registry: the built-in adapters plus yours. Yours are loaded, without touching this code, from
 //   <AUTOAPPLY_HOME>/sites/<name>.js     an adapter module (see src/sites/adapter.js, `autoapply sites new <name>`)
 //   <AUTOAPPLY_HOME>/sites/<name>.yaml   a config-only form adapter (src/sites/form-adapter.js, `autoapply sites new <name> --yaml`)
-//   settings.extra_sites: [paths]        more files (or folders of them) anywhere
+//   settings.sites.extra: [paths]        more files (or folders of them) anywhere
 // and run only when enabled in settings.yaml (sites: { <name>: { enabled: true, daily_cap: 5 } }), with the same caps, dry-run
 // default, needs-you list and questions as the built-in ones. A file that fails to load or has the wrong shape is reported
 // (`autoapply sites list`, the pass notes) and skipped; the others still load. Built-in names cannot be replaced.
@@ -35,12 +35,12 @@ function loadFile(file) {
   return define(m && m.default && !m.name ? m.default : m, { source: abs });
 }
 
-/** Loads (once, or again with force) the user adapters. settings: for extra_sites (default: read from settings.yaml). */
+/** Loads (once, or again with force) the user adapters. settings: for sites.extra (default: read from settings.yaml). */
 function load({ force = false, settings } = {}) {
   if (user && !force) return { sites: all(), problems };
   user = {}; problems = [];
   let extra = [];
-  try { const s = settings || require('../config').settings(); extra = [].concat(s.extra_sites || []).filter(Boolean).map(p => paths.expand(p)); } catch (e) { problems.push({ file: 'settings.yaml', error: e.message }); }
+  try { const s = settings || require('../config').settings(); extra = [].concat((s.sites && s.sites.extra) || []).filter(Boolean).map(p => paths.expand(p)); } catch (e) { problems.push({ file: 'settings.yaml', error: e.message }); }
   const files = [...(fs.existsSync(userDir()) ? filesIn(userDir()) : []), ...extra.flatMap(filesIn)];
   for (const f of files) {
     try {

@@ -53,7 +53,7 @@ async function run(opts = {}) {
     }
     // 4. sites
     const limitMs = (+settings.pass_time_limit_minutes || 15) * 60e3, deadline = Date.now() + limitMs;
-    // your own adapters (<AUTOAPPLY_HOME>/sites, settings.extra_sites) are loaded again each pass; a broken one is reported and skipped
+    // your own adapters (<AUTOAPPLY_HOME>/sites, settings.sites.extra) are loaded again each pass; a broken one is reported and skipped
     const loaded = sites.load({ force: true, settings });
     for (const p of loaded.problems) report.notes.push(`site adapter ${p.file}: ${p.error} (skipped)`);
     const order = (opts.sites && opts.sites.length ? opts.sites : sites.names()).filter(n => sites.get(n));

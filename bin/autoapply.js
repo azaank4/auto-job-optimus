@@ -156,6 +156,7 @@ async function sitesCmd() {
   if (sub === 'new') {
     const name = argv[2]; if (!/^[a-z][a-z0-9-]{1,30}$/.test(name || '')) throw Error('usage: autoapply sites new <name> [--yaml]   (name: lower case letters, digits, -)');
     if (reg.SITES[name]) throw Error(`"${name}" is a built-in site`);
+    if (require('../src/sites/adapter').RESERVED.includes(name)) throw Error(`"${name}" is reserved; choose another name`);
     const yaml = flag('yaml'), dest = path.join(reg.userDir(), name + (yaml ? '.yaml' : '.js'));
     if (fs.existsSync(dest)) throw Error('already exists: ' + dest);
     fs.mkdirSync(reg.userDir(), { recursive: true });

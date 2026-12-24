@@ -52,7 +52,15 @@ autoapply daemon [--interval min] | schedule
 autoapply questions | answer <n> "<text>" | skip <n> | needs [done <n>] | followups [--llm]
 autoapply facts [--show] | ask "<question>" [--kind yesno|field|text]
 autoapply outbox [list | approve <id|all> | reject <id> | send] | report [--days n]
+autoapply sites list | sites new <name> [--yaml] | sites test <name> --url <job address>
 ```
+
+## Add a platform
+
+Apply on a site that is not built in without touching the code: a YAML file (URL pattern and CSS selectors, for simple career pages
+such as Greenhouse, Lever or Workday-style forms) or a small JavaScript adapter in `~/.auto-job-optimus/sites/`. Your sites get the
+same daily caps, dry-run default, needs-you list and questions as the built-in ones. Guide with a worked example:
+[docs/ADD-A-PLATFORM.md](docs/ADD-A-PLATFORM.md).
 
 ## How a pass works
 
@@ -74,7 +82,8 @@ scheduler / daemon ──> autoapply run
 
 Code map: `src/answers/matcher.js` (the question matcher, also injected into pages), `src/answers/open.js` (open answers + the code
 check), `src/answers/followups.js`, `src/answers/questions.js`, `src/resume/` (parse, facts, watch), `src/browser/` (profile check,
-session, the shared form filler), `src/sites/` (one module per portal), `src/email/` (outbox, Gmail API, SMTP, alerts, MIME),
+session, the shared form filler), `src/sites/` (one module per portal; `adapter.js` the adapter interface, `form-adapter.js` the
+YAML adapter, `index.js` the registry with your own adapters), `src/email/` (outbox, Gmail API, SMTP, alerts, MIME),
 `src/pass.js`, `src/daemon.js`, `src/caps.js`, `src/lock.js`, `src/notify.js`, `bin/autoapply.js`.
 
 ## Configuration reference
@@ -117,8 +126,9 @@ running** (the profile lock prevents two browsers on one profile):
 ## Tests
 
 `npm test` runs the unit and integration tests (no network, no job site): answer selection, the open-answer code check, caps, the
-lock, profile verification, the outbox/email rules, SMTP protocol, MIME, read-only IMAP reading (a fake IMAP server on 127.0.0.1), resume parsing, follow-ups, a whole pass with a fake site, and
-(when a Playwright browser is installed) the real form filler on a local fake application form.
+lock, profile verification, the outbox/email rules, SMTP protocol, MIME, read-only IMAP reading (a fake IMAP server on 127.0.0.1), resume parsing, follow-ups, a whole pass with a fake site, your own site adapters (loading,
+a broken file skipped, caps, the needs-you list), and (when a Playwright browser is installed) the real form filler and the YAML
+adapter on local fake application forms.
 
 ## Status
 
