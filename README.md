@@ -1,5 +1,9 @@
 # auto-job-optimus
 
+<a href="docs/demo.mp4"><img src="docs/demo-preview.gif" alt="Demo: install, set up and a practice run, sped up. Click for the full video." width="800"></a>
+
+*Demo, sped up: install, set up, and a practice run. [Watch the full 78-second video](docs/demo.mp4). The career site and AI service in it are local test stand-ins, and the person is invented.*
+
 A self-hosted job application agent that runs **in the background on your own machine**, on **free LLMs** (any OpenAI-compatible
 endpoint; built for [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi)), and fills job portal forms **only from your own
 answers and your resume**. It never invents an answer: a question it cannot answer stops that application, the job goes to your
@@ -18,7 +22,7 @@ answers and your resume**. It never invents an answer: a question it cannot answ
 >
 > Details per part: [SCOPE.md](SCOPE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Security: [SECURITY.md](SECURITY.md).
 
-**Demo:** a demo video is in [docs/demo.md](docs/demo.md).
+**Demo:** see the video at the top, or [docs/demo.md](docs/demo.md).
 
 > **Read this first.** Automating job portals may break their terms of service, and accounts can be restricted for it. You are
 > responsible for how you use this tool. It starts in **dry-run mode** (fills forms, never submits), with low daily caps, and
