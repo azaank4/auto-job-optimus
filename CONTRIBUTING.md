@@ -13,6 +13,9 @@ npm test            # node --test: every test, no network, no job site, no real 
   (Robin Sample, example.com addresses). Never put real names, addresses, tokens or resumes in a test.
 - Outside services are faked locally: a fake IMAP server (`test/imap.test.js`), a fake Playwright MCP server
   (`test/fake-mcp-server.js`, used by `test/mcp.test.js`), and local HTML pages for the browser.
+- `test/web.test.js` covers the setup page (`src/web/`) and the background switch (`src/background.js`) with stubbed OS commands,
+  and checks that the Start launchers make no network calls besides the documented Node.js and `npm ci` steps. A launcher change
+  that adds another download must also update that test and docs/START-HERE.md.
 - `test/browser.test.js` needs a Playwright browser (`npx playwright install chromium`); without one those tests are skipped and say so.
 - Run one file: `node --test test/mcp.test.js`.
 
@@ -21,6 +24,8 @@ npm test            # node --test: every test, no network, no job site, no real 
 | Folder | What |
 |---|---|
 | `bin/autoapply.js` | the command line |
+| `Start-*` | the double-click launchers (docs/START-HERE.md); `bin/deps-ok.js` tells them when `npm ci` is needed |
+| `src/web/` | the setup and status page (`autoapply web`): `server.js` (127.0.0.1, one-time key, the steps), `page.html` + `app.js` |
 | `src/pass.js` | one background pass |
 | `src/answers/` | the question matcher (also injected into pages), open answers with the code check, your questions |
 | `src/browser/` | the two browser backends with the same page steps: `mcp-session.js` (your Chrome through Playwright MCP; `mcp-client.js` the MCP client, `chrome-profile.js` the profile checks) and `session.js` (Chromium with a dedicated profile, `profile.js`); `forms.js` the shared form filler |

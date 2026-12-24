@@ -1,0 +1,5 @@
+# The Start launchers must keep the line endings of their system, also in downloaded zip files.
+*.cmd text eol=crlf
+*.sh text eol=lf
+*.command text eol=lf
+*.desktop text eol=lf

@@ -41,7 +41,9 @@ Do steps 2 to 4 **in that profile's Chrome window**.
 
 ## Step 5: tell auto-job-optimus
 
-Run `autoapply setup` (or `node bin/autoapply.js setup`) and answer the browser questions:
+On the setup page (the Start file, [START-HERE.md](START-HERE.md)), open **Browser**, choose **My own Chrome**, and fill in the
+token, the profile folder name and (optional) the user data folder. Or, in a terminal, run `autoapply setup` (or
+`node bin/autoapply.js setup`) and answer the browser questions:
 
 1. **Browser: mcp or chromium**: press Enter (mcp).
 2. **Chrome profile folder name**: the folder name from step 4, for example `Profile 2`.

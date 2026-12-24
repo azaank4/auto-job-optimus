@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>auto-job-optimus</title>
+<style>
+  body { font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; background: #f4f5f7; color: #1d2330; }
+  header { background: #1d3557; color: #fff; padding: 14px 24px; display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 20px; margin: 0; }
+  nav button { background: none; border: 0; color: #cfe0ff; font-size: 17px; padding: 6px 12px; cursor: pointer; border-radius: 6px; }
+  nav button.on { background: #fff; color: #1d3557; font-weight: 600; }
+  main { max-width: 760px; margin: 24px auto; padding: 0 16px; }
+  .card { background: #fff; border-radius: 10px; padding: 20px 24px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .card h2 { margin-top: 0; font-size: 21px; }
+  .muted { color: #5b6472; font-size: 15px; }
+  label.field { display: block; margin: 14px 0 4px; font-weight: 600; }
+  input[type=text], input[type=password], input[type=number] { width: 100%; box-sizing: border-box; font-size: 17px; padding: 9px 11px; border: 1px solid #b8c0cc; border-radius: 6px; }
+  input[type=number] { width: 110px; }
+  .choice { display: block; padding: 10px 12px; border: 1px solid #d5dae2; border-radius: 8px; margin: 8px 0; cursor: pointer; }
+  .choice input { margin-right: 8px; }
+  button.main, button.plain { font-size: 17px; padding: 9px 18px; border-radius: 6px; cursor: pointer; margin: 14px 8px 0 0; }
+  button.main { background: #2a6df4; color: #fff; border: 1px solid #2a6df4; }
+  button.plain { background: #fff; color: #1d3557; border: 1px solid #b8c0cc; }
+  button:disabled { opacity: .5; cursor: default; }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .steps span { font-size: 14px; padding: 3px 9px; border-radius: 12px; background: #e3e7ee; }
+  .steps span.on { background: #2a6df4; color: #fff; }
+  .drop { border: 2px dashed #9aa7bb; border-radius: 10px; padding: 26px; text-align: center; margin: 10px 0; }
+  .drop.over { background: #e8f0ff; border-color: #2a6df4; }
+  #msg { display: none; }
+  #msg.error { display: block; background: #fdecea; border: 1px solid #f5c2bd; color: #7a1d14; }
+  #msg.ok { display: block; background: #e7f6ec; border: 1px solid #b7e1c4; color: #155d2c; }
+  ol.help li { margin-bottom: 6px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid #eceff3; vertical-align: top; }
+  .good { color: #155d2c; font-weight: 600; } .bad { color: #a12a1c; font-weight: 600; }
+  .item { border-top: 1px solid #eceff3; padding: 12px 0; }
+  .warn { background: #fff6e0; border: 1px solid #f0d58a; padding: 10px 12px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>auto-job-optimus</h1>
+  <nav><button id="tab-setup" class="on">Set up</button><button id="tab-status">Status</button></nav>
+</header>
+<main>
+  <div id="msg" class="card" role="alert"></div>
+  <div id="view"><div class="card">Loading…</div></div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

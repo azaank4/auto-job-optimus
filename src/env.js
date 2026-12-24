@@ -24,4 +24,11 @@ function load({ force = false } = {}) {
     for (const [k, v] of Object.entries(parse(txt))) if (process.env[k] === undefined) process.env[k] = v;
   }
 }
-module.exports = { parse, load };
+// sets KEY=value in a .env file (replacing an earlier line), mode 600; the value is never printed
+function setLine(file, key, value) {
+  let txt = ''; try { txt = fs.readFileSync(file, 'utf8'); } catch { }
+  const re = new RegExp(`^\\s*(export\\s+)?${key}\\s*=.*$`, 'm');
+  txt = re.test(txt) ? txt.replace(re, () => `${key}=${value}`) : txt.replace(/\n?$/, '\n') + `${key}=${value}\n`;
+  fs.writeFileSync(file, txt, { mode: 0o600 }); try { fs.chmodSync(file, 0o600); } catch { }
+}
+module.exports = { parse, load, setLine };

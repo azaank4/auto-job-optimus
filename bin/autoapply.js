@@ -8,6 +8,7 @@ const paths = require('../src/paths'), config = require('../src/config'), store 
 const HELP = `auto-job-optimus: background job applications on free LLMs, from your own answers.
 
 Setup
+  autoapply web                   the setup and status page in your browser (what the Start launchers open; docs/START-HERE.md)
   autoapply setup                 interactive setup: questionnaire, resume paths, settings, .env, browser (docs/BROWSER.md)
   autoapply login [site]          browser.backend chromium: open the agent's own profile to log in to a site (with mcp you use your own Chrome)
   autoapply gmail connect         connect Gmail (Gmail API, OAuth on this machine)
@@ -47,14 +48,6 @@ function askSecret(rl, q) {
     rl.question(prompt, a => { rl._writeToOutput = w; rl.output.write('\n'); res(a.trim()); });
   });
 }
-// sets KEY=value in a .env file (replacing an earlier line), mode 600; the value is never printed
-function setEnvLine(file, key, value) {
-  let txt = ''; try { txt = fs.readFileSync(file, 'utf8'); } catch { }
-  const re = new RegExp(`^\\s*(export\\s+)?${key}\\s*=.*$`, 'm');
-  txt = re.test(txt) ? txt.replace(re, `${key}=${value}`) : txt.replace(/\n?$/, '\n') + `${key}=${value}\n`;
-  fs.writeFileSync(file, txt, { mode: 0o600 }); try { fs.chmodSync(file, 0o600); } catch { }
-}
-
 async function setup() {
   const YAML = require('yaml'), home = paths.home();
   fs.mkdirSync(home, { recursive: true, mode: 0o700 });
@@ -66,31 +59,7 @@ async function setup() {
   if (!flag('yes')) {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     const g = k => { const v = doc.getIn(k.split('.')); return v == null ? '' : YAML.isSeq(v) ? v.toJSON().join(', ') : String(v); };
-    const set = (k, v, kind) => {
-      const parts = k.split('.');
-      if (kind === 'list') doc.setIn(parts, String(v).split(',').map(s => s.trim()).filter(Boolean));
-      else if (kind === 'num') doc.setIn(parts, v === '' ? '' : +v);
-      else if (kind === 'bool') doc.setIn(parts, /^(y|yes|true)$/i.test(v) ? true : /^(n|no|false)$/i.test(v) ? false : '');
-      else doc.setIn(parts, v);
-    };
-    const Qs = [
-      ['personal.first_name', 'First name'], ['personal.last_name', 'Last name'], ['personal.email', 'Email address portals should see'],
-      ['personal.phone_country_code', 'Phone country code'], ['personal.phone', 'Phone number (without country code)'],
-      ['personal.city', 'City you live in'], ['personal.state', 'State / region'], ['personal.country', 'Country'],
-      ['personal.linkedin', 'LinkedIn profile URL'], ['personal.github', 'GitHub URL (optional)'],
-      ['work.current_title', 'Current job title'], ['work.current_company', 'Current company (kept out of free-text answers)'],
-      ['work.total_years', 'Total years of professional experience', 'num'], ['work.notice_period_days', 'Notice period in days', 'num'],
-      ['work.serving_notice', 'Already serving notice? (yes/no)', 'bool'], ['work.immediate_joiner', 'Can you join immediately? (yes/no)', 'bool'],
-      ['compensation.currency', 'Currency (e.g. INR, USD)'], ['compensation.current_ctc', 'Current yearly CTC (number)', 'num'],
-      ['compensation.expected_ctc', 'Expected yearly CTC (number)', 'num'], ['compensation.minimum_ctc', 'Minimum yearly CTC you accept (number, optional)', 'num'],
-      ['location.ok_cities', 'Cities you will work in (comma separated)', 'list'], ['location.open_to_relocate', 'Open to relocate elsewhere? (yes/no/empty = ask me)', 'bool'],
-      ['location.remote_ok', 'Remote OK? (yes/no)', 'bool'], ['authorization.authorized_countries', 'Countries you may work in without sponsorship (comma separated)', 'list'],
-      ['education.highest', 'Highest degree (e.g. B.Tech in Computer Science)'],
-      ['preferences.search_keywords', 'Job search keywords (comma separated)', 'list'], ['preferences.title_exclude', 'Skip titles with these words (comma separated)', 'list'],
-      ['preferences.max_years_required', 'Skip jobs asking for more years than', 'num'],
-      ['resume.current_path', 'Where is your CURRENT resume stored? (full path: PDF, DOCX, TeX or TXT)'],
-      ['resume.updated_path', 'Where will you put an UPDATED resume? (e.g. ~/Downloads/resume.pdf; it wins when newer)'],
-    ];
+    const { QUESTIONS: Qs, setAnswer } = require('../src/setup-questions'), set = (k, v, kind) => setAnswer(doc, k, v, kind);
     for (const [k, label, kind] of Qs) set(k, await ask(rl, label, g(k)), kind);
     // the browser (docs/BROWSER.md)
     const sdoc = YAML.parseDocument(fs.readFileSync(sf, 'utf8')), sg = k => { const v = sdoc.getIn(k); return v == null ? '' : String(v); };
@@ -101,7 +70,7 @@ async function setup() {
       sdoc.setIn(['browser', 'mcp', 'profile'], await ask(rl, 'Chrome profile folder name: the last part of "Profile Path" in chrome://version (e.g. Default or Profile 2)', sg(['browser', 'mcp', 'profile']) || 'Default'));
       sdoc.setIn(['browser', 'mcp', 'user_data_dir'], await ask(rl, 'Chrome user data folder: "Profile Path" without its last part (Enter = skip this check)', sg(['browser', 'mcp', 'user_data_dir'])));
       const tok = await askSecret(rl, 'Token from the Playwright Extension (PLAYWRIGHT_MCP_EXTENSION_TOKEN; not shown; Enter = keep the one in .env)');
-      if (tok) { setEnvLine(ef, 'PLAYWRIGHT_MCP_EXTENSION_TOKEN', tok); out(`Token saved in ${ef}.`); }
+      if (tok) { require('../src/env').setLine(ef,'PLAYWRIGHT_MCP_EXTENSION_TOKEN', tok); out(`Token saved in ${ef}.`); }
     }
     fs.writeFileSync(sf, String(sdoc), { mode: 0o600 });
     rl.close();
@@ -220,6 +189,10 @@ async function sitesCmd() {
 async function main() {
   switch (cmd) {
     case 'setup': return setup();
+    case 'web': {
+      const w = await require('../src/web/server').start({ openBrowser: !flag('no-open') });
+      return out(`The setup page is open in your browser. If it did not open, copy this link into your browser:\n  ${w.url}\nKeep this window open while you use the page. Close it (or press Ctrl+C) to stop.`);
+    }
     case 'doctor': return doctor();
     case 'login': return login();
     case 'gmail': { if (argv[1] !== 'connect') return out('usage: autoapply gmail connect'); const g = require('../src/email/gmail-api'), who = await g.connect({ scopes: g.scopesFor(config.settings()) }); return out('Gmail connected: ' + who); }

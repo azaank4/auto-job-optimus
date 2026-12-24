@@ -1,5 +1,8 @@
 # auto-job-optimus
 
+> **New here, or never used a terminal? Start with [docs/START-HERE.md](docs/START-HERE.md):** double-click one Start file for your
+> system (Windows, macOS, Linux) and answer simple questions on a page in your browser.
+
 A self-hosted job application agent that runs **in the background on your own machine**, on **free LLMs** (any OpenAI-compatible
 endpoint; built for [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi)), and fills job portal forms **only from your own
 answers and your resume**. It never invents an answer: a question it cannot answer stops that application, the job goes to your
@@ -24,6 +27,14 @@ answers and your resume**. It never invents an answer: a question it cannot answ
 
 ## Quick start
 
+**Without a terminal:** double-click `Start-Windows.cmd`, `Start-macOS.command` or `Start-Linux.sh`. It checks Node.js (and offers
+to install it), installs the packages with `npm ci`, and opens the setup and status page (`autoapply web`): questions one at a time,
+resume by drag and drop, the AI service, email, browser, sites, practice or live, then status, questions waiting for you, the
+apply-later list, the background run on/off and the doctor. Step by step: [docs/START-HERE.md](docs/START-HERE.md). The page listens
+on 127.0.0.1 only, on a random port, and needs the one-time key in the link it opens.
+
+**With a terminal:**
+
 ```bash
 git clone <this repository> && cd auto-job-optimus
 npm install                      # playwright + yaml; nothing else
@@ -47,7 +58,7 @@ node bin/autoapply.js setup      # questionnaire, resume paths, settings, .env, 
 ## Commands
 
 ```
-autoapply setup | doctor | login [site] | gmail connect
+autoapply web | setup | doctor | login [site] | gmail connect
 autoapply run [--site linkedin,naukri] [--dry] [--now] [--max n] [--headless]
 autoapply daemon [--interval min] | schedule
 autoapply questions | answer <n> "<text>" | skip <n> | needs [done <n>] | followups [--llm]
@@ -126,7 +137,9 @@ Everything personal lives in **`AUTOAPPLY_HOME`** (default `~/.auto-job-optimus`
 lock, profile verification, the outbox/email rules, SMTP protocol, MIME, read-only IMAP reading (a fake IMAP server on 127.0.0.1), resume parsing, follow-ups, a whole pass with a fake site, your own site adapters (loading,
 a broken file skipped, caps, the needs-you list), the Playwright MCP backend against a fake MCP server (the protocol, the token never
 shown, the profile checks, own tabs only, the adapters on scripted pages), and (when a Playwright browser is installed) the real form
-filler and the YAML adapter on local fake application forms. How to add tests: [CONTRIBUTING.md](CONTRIBUTING.md).
+filler and the YAML adapter on local fake application forms, and the setup page (127.0.0.1 only, the one-time key, each step's
+settings, live mode only with the typed confirmation, secrets never in replies or the log, the background switch with stubbed OS
+commands, the launchers' network use). How to add tests: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Status
 
@@ -139,6 +152,7 @@ filler and the YAML adapter on local fake application forms. How to add tests: [
 | Gmail API (send, optional read), SMTP (send) | implemented; test with your own account in approve mode first |
 | IMAP reading with an app password (optional, off by default, read-only) | implemented, tested against a local fake IMAP server; check with `autoapply doctor` |
 | Your Chrome through Playwright MCP (default browser) | implemented, tested against a fake MCP server; **not yet tried with the real extension** |
+| Start launchers, setup and status page, background on/off from the page | implemented, the page tested offline; **the launchers and the background switch not yet tried on real Windows, macOS and Linux desktops** |
 
 ## License
 

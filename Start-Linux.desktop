@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=auto-job-optimus (start)
+Comment=Install what is needed and open the auto-job-optimus setup page
+Exec=sh -c 'cd "$(dirname "$1")" && exec ./Start-Linux.sh' sh %k
+Terminal=true
+Categories=Utility;
