@@ -66,10 +66,12 @@ const fillStep = inject(async function fillStep(arg) {
     if (radios.some(r => r.checked) || !radios.some(r => vis(r) || vis(r.closest('label') || r))) continue;
     const lab = r => t(((r.id && root.querySelector(`label[for="${CSS.escape(r.id)}"]`)) || r.closest('label') || {}).innerText || r.getAttribute('aria-label') || r.value || '');
     const opts = radios.map(lab), fs = radios[0].closest('fieldset'), lg = fs && fs.querySelector('legend');
-    const clean = x => { let v = ' ' + t(x) + ' '; for (const o of opts) if (o) v = v.split(' ' + o + ' ').join(' '); return t(v.replace(/\bRequired\b/g, '')); };
+    // labels that are all the same are the question repeated (LinkedIn, 25 Dec 2026), not options: they are not taken out of it
+    const optsDiffer = new Set(opts).size > 1;
+    const clean = x => { let v = ' ' + t(x) + ' '; if (optsDiffer) for (const o of opts) if (o) v = v.split(' ' + o + ' ').join(' '); return t(v.replace(/\bRequired\b/g, '')); };
     let box = fs || radios[0].parentElement; for (let i = 0; i < 4 && box && box.parentElement && box !== dlg && clean(box.innerText).replace(/[^a-z]/gi, '').length < 8; i++) box = box.parentElement;
     const q = [lg && lg.textContent, fs && byIds(fs.getAttribute('aria-labelledby')), fs && fs.getAttribute('aria-label'), box && box.innerText].map(x => clean(x || '')).find(x => (x.match(/[a-z]/gi) || []).length >= 8) || '';
-    const pickL = answer0.choose(q, opts)[0];
+    const pickL = optsDiffer ? answer0.choose(q, opts)[0] : null;   // identical labels say nothing about which option is which
     let pick = pickL ? radios[opts.indexOf(pickL)] : null;
     if (!pick && answer(q, 'yesno') === 'YES') pick = radios.find(r => ACK.test(lab(r)) && !NACK.test(lab(r)));
     // a Yes/No pair whose labels are not tied to the inputs (LinkedIn's newer form, real test on Windows 25 Dec 2026): read "Yes"/"No"
@@ -78,7 +80,15 @@ const fillStep = inject(async function fillStep(arg) {
       if (yn === 'YES' || yn === 'NO') { const want = yn === 'YES' ? /^(yes|true|y)$/i : /^(no|false|n)$/i;
         // LinkedIn (25 Dec 2026): each radio's label holds the whole question and then the option ("This is a contractual position ... Yes")
         const word = r => [lab(r), (t(lab(r)).match(/([a-z]+)\W*$/i) || [])[1], r.value, r.getAttribute('aria-label'), t((r.nextSibling && r.nextSibling.textContent) || ''), t((r.parentElement && r.parentElement.innerText) || '')].map(x => t(x || '').replace(/\s*\*$/, ''));
-        pick = radios.find(r => word(r).some(x => want.test(x))) || null; } }
+        // the text of the nearest element around this radio alone (not its sibling's), without its label: "Yes" or "No" standing apart
+        const apart = r => { for (let p = r.parentElement, k = 0; p && k < 4 && p !== dlg; p = p.parentElement, k++) {
+          if (radios.filter(x => p.contains(x)).length > 1) break;
+          let x = t(p.innerText || p.textContent || ''); const L = lab(r); if (L) x = t(x.split(L).join(' ')); if (x) return x.replace(/\s*\*$/, ''); } return ''; };
+        pick = radios.find(r => word(r).some(x => want.test(x))) || radios.find(r => want.test(apart(r))) || null;
+        // LinkedIn (25 Dec 2026, read on the real page): both radios are labelled with the question itself, and the words "Yes" and "No"
+        // stand apart from them, in the radios' order; the question text then ends in those words: map them by position
+        const ord = !pick && radios.length === 2 && q.match(/\b(yes|no)\s+(yes|no)\s*$/i);
+        if (ord && ord[1].toLowerCase() !== ord[2].toLowerCase()) pick = radios[want.test(ord[1]) ? 0 : 1]; } }
     if (!pick) { miss(q || opts.join(' / '), 'yesno');   // what the options looked like, so an unread kind of Yes/No can be fixed without a guess
       asked[asked.length - 1].options = radios.slice(0, 4).map(r => ({ label: lab(r).slice(0, 30), labelEnd: lab(r).slice(-20), value: String(r.value || '').slice(0, 30), next: t((r.nextSibling && r.nextSibling.textContent) || '').slice(0, 30),
         parent: t((r.parentElement && r.parentElement.innerText) || '').slice(0, 40), id: !!r.id, labelled: r.getAttribute('aria-labelledby') ? t(byIds(r.getAttribute('aria-labelledby'))).slice(0, 30) : '' }));

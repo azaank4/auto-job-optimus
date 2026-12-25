@@ -145,11 +145,15 @@ test('a Yes/No question whose labels are not tied to the radios is answered from
       <fieldset><legend>Are you willing to work in shifts? *</legend>
         <label for="s1"><span style="position:absolute;clip:rect(0 0 0 0)">Are you willing to work in shifts?</span> Yes</label><input type="radio" name="s" id="s1" value="on">
         <label for="s2"><span style="position:absolute;clip:rect(0 0 0 0)">Are you willing to work in shifts?</span> No</label><input type="radio" name="s" id="s2" value="on"></fieldset>
+      <fieldset><legend>Are you open to working on a contract basis? *</legend>
+        <div><div><label for="m1">Are you open to working on a contract basis?</label><input type="radio" name="m" id="m1" value="on"></div><span>No</span></div>
+        <div><div><label for="m2">Are you open to working on a contract basis?</label><input type="radio" name="m" id="m2" value="on"></div><span>Yes</span></div></fieldset>
       <button>Review</button></div>`);
     const q = Q(); q.policies = { ...(q.policies || {}), contract_ok: true, shifts_ok: false }; const A = config.toAnswers(q);
     const r = await page.evaluate(fillStep, { A, root: '[role="dialog"]' });
     assert.strictEqual(await page.evaluate(() => document.querySelector('input[name="c"]:checked').value), 'urn:opt:1', JSON.stringify(r));
     assert.strictEqual(await page.evaluate(() => document.querySelector('input[name="s"]:checked').id), 's2', 'LinkedIn\'s labels: the whole question, then the option');
+    assert.strictEqual(await page.evaluate(() => document.querySelector('input[name="m"]:checked').id), 'm2', 'LinkedIn: both radios labelled with the question, the words apart, in order');
     assert.strictEqual(r.unknown.length, 1, 'the question about his own work is still asked, never guessed: ' + JSON.stringify(r.unknown));
     assert.match(r.unknown[0], /production stage AI projects/);
   } finally { await b.close(); }
