@@ -129,3 +129,24 @@ test('LinkedIn: the form is seen in a shadow root and as a plain form on the /ap
     assert.strictEqual(await seen('https://www.linkedin.com/jobs/view/3/apply/?openSDUIApplyFlow=true'), true, 'a plain form on the apply page');
   } finally { await b.close(); }
 });
+
+// LinkedIn's newer form: Yes/No radios whose labels are not tied to the inputs (real test on Windows, 25 Dec 2026: "This is a
+// contractual position ... Do you still would like to apply?* Yes No" went unanswered although the answers say contract work is fine)
+test('a Yes/No question whose labels are not tied to the radios is answered from the answers', { skip, timeout: 60000 }, async () => {
+  const { chromium } = require('playwright'), { fillStep } = require('../src/browser/forms');
+  const b = await chromium.launch({ headless: true, args: process.platform === 'linux' ? ['--no-sandbox'] : [] });
+  try {
+    const page = await b.newPage();
+    await page.setContent(`<div role="dialog"><h3>Additional questions</h3>
+      <fieldset><legend>This is a contractual position for one year and may be extended. Do you still would like to apply for this role? *</legend>
+        <div><input type="radio" name="c" value="urn:opt:1"><span>Yes</span></div><div><input type="radio" name="c" value="urn:opt:2"><span>No</span></div></fieldset>
+      <fieldset><legend>Have you worked on production stage AI projects? *</legend>
+        <div><input type="radio" name="p" value="urn:opt:3"><span>Yes</span></div><div><input type="radio" name="p" value="urn:opt:4"><span>No</span></div></fieldset>
+      <button>Review</button></div>`);
+    const q = Q(); q.policies = { ...(q.policies || {}), contract_ok: true }; const A = config.toAnswers(q);
+    const r = await page.evaluate(fillStep, { A, root: '[role="dialog"]' });
+    assert.strictEqual(await page.evaluate(() => document.querySelector('input[name="c"]:checked').value), 'urn:opt:1', JSON.stringify(r));
+    assert.strictEqual(r.unknown.length, 1, 'the question about his own work is still asked, never guessed: ' + JSON.stringify(r.unknown));
+    assert.match(r.unknown[0], /production stage AI projects/);
+  } finally { await b.close(); }
+});

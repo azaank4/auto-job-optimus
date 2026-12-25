@@ -72,6 +72,12 @@ const fillStep = inject(async function fillStep(arg) {
     const pickL = answer0.choose(q, opts)[0];
     let pick = pickL ? radios[opts.indexOf(pickL)] : null;
     if (!pick && answer(q, 'yesno') === 'YES') pick = radios.find(r => ACK.test(lab(r)) && !NACK.test(lab(r)));
+    // a Yes/No pair whose labels are not tied to the inputs (LinkedIn's newer form, real test on Windows 25 Dec 2026): read "Yes"/"No"
+    // from the radio's own label, its value, or the text right next to it
+    if (!pick) { const yn = answer(q.replace(/\s*\*?\s*yes\s+no\s*$/i, ''), 'yesno');
+      if (yn === 'YES' || yn === 'NO') { const want = yn === 'YES' ? /^(yes|true|y)$/i : /^(no|false|n)$/i;
+        const word = r => [lab(r), r.value, r.getAttribute('aria-label'), t((r.nextSibling && r.nextSibling.textContent) || ''), t((r.parentElement && r.parentElement.innerText) || '')].map(x => t(x || '').replace(/\s*\*$/, ''));
+        pick = radios.find(r => word(r).some(x => want.test(x))) || null; } }
     if (!pick) { miss(q || opts.join(' / '), 'yesno'); continue; }
     ((pick.id && root.querySelector(`label[for="${CSS.escape(pick.id)}"]`)) || pick).click(); filled.push({ q: q.slice(0, 100), a: lab(pick).slice(0, 30) });
   }
