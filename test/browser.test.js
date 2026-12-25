@@ -109,3 +109,23 @@ test('the browser refuses to start on a profile that is not the agent\'s', { ski
   const settings = config.merge(config.settings(), { browser: { profile_dir: path.join(HOME, 'not-ours') } });
   await assert.rejects(new Session(settings).open({ headless: true }), /not the one set up/);
 });
+
+// LinkedIn draws its Easy Apply form in several ways (real test on Windows, 25 Dec 2026: "the Easy Apply form did not open")
+test('LinkedIn: the form is seen in a shadow root and as a plain form on the /apply/ page, not on a job page without one', { skip, timeout: 60000 }, async () => {
+  const { chromium } = require('playwright'), li = require('../src/sites/linkedin');
+  const b = await chromium.launch({ headless: true, args: process.platform === 'linux' ? ['--no-sandbox'] : [] });
+  try {
+    const page = await b.newPage();
+    const pages = {
+      'https://www.linkedin.com/jobs/view/1/': '<h1>AI Engineer</h1><button>Easy Apply</button><button>Save</button>',
+      'https://www.linkedin.com/jobs/view/2/': '<div id="host"></div><script>const r = host.attachShadow({ mode: "open" }); r.innerHTML = \'<div role="dialog"><h3>Apply to Acme</h3><input><button>Next</button></div>\';</script>',
+      'https://www.linkedin.com/jobs/view/3/apply/?openSDUIApplyFlow=true': '<main><h2>Contact info</h2><label>Phone<input></label><button aria-label="Continue to next step">Next</button></main>',
+    };
+    await page.route('https://www.linkedin.com/**', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body>' + (pages[r.request().url()] || '') + '</body></html>' }));
+    const seen = async url => { await page.goto(url); return page.evaluate(li.pageDialogOpen); };
+    assert.strictEqual(await seen('https://www.linkedin.com/jobs/view/1/'), false, 'a job page is not a form');
+    assert.match(await page.evaluate(li.pageApplyDiag), /buttons: Easy Apply \/ Save/);
+    assert.strictEqual(await seen('https://www.linkedin.com/jobs/view/2/'), true, 'a dialog in a shadow root');
+    assert.strictEqual(await seen('https://www.linkedin.com/jobs/view/3/apply/?openSDUIApplyFlow=true'), true, 'a plain form on the apply page');
+  } finally { await b.close(); }
+});

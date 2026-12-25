@@ -42,9 +42,23 @@ function pageClickEasyApply() {
   const b = all.find(x => x.tagName === 'BUTTON') || all[0];
   if (!b) return false; b.scrollIntoView({ block: 'center' }); b.click(); return true;
 }
+// LinkedIn draws the form in several ways: a modal, a dialog inside a shadow root or a frame, or (the newer apply flow) a plain form
+// on the /apply/ page with no dialog around it. The real test on Windows (25 Dec 2026) met one this check did not see.
 function pageDialogOpen() {
-  const vis = d => d.getClientRects().length > 0;
-  return !![...document.querySelectorAll('.jobs-easy-apply-modal, [role="dialog"]')].find(d => vis(d) && /apply to|contact info|resume|additional questions|review your application|work experience|submit application/i.test(d.innerText || ''));
+  const R = () => { const out = [document], walk = r => { for (const e of r.querySelectorAll('*')) if (e.shadowRoot) { out.push(e.shadowRoot); walk(e.shadowRoot); } };
+    walk(document); for (const f of document.querySelectorAll('iframe')) { try { if (f.contentDocument) out.push(f.contentDocument); } catch { } } return out; };
+  const QA = sel => R().flatMap(r => [...r.querySelectorAll(sel)]), vis = d => d.getClientRects().length > 0;
+  const FORMY = /apply to|contact info|resume|additional questions|review your application|work experience|screening|submit application/i;
+  if (QA('.jobs-easy-apply-modal, .jobs-easy-apply-content').some(vis)) return true;
+  if (QA('[role="dialog"], [role="alertdialog"], dialog').some(d => vis(d) && FORMY.test(d.innerText || ''))) return true;
+  const next = QA('button').some(b => vis(b) && /^(next|review|submit application|continue to next step)\b/i.test(((b.innerText || b.textContent || '') + ' ' + (b.getAttribute('aria-label') || '')).replace(/\s+/g, ' ').trim()));
+  return next && /\/apply(\/|$)/.test(location.pathname) && QA('input, select, textarea').some(vis);
+}
+// what the page showed when the form did not open: for the "needs you" note, so the next fix does not need a guess
+function pageApplyDiag() {
+  const t = s => (s || '').replace(/\s+/g, ' ').trim(), vis = d => d.getClientRects().length > 0;
+  const buttons = [...new Set([...document.querySelectorAll('button, a[role="button"]')].filter(vis).map(b => t(b.innerText)).filter(x => x && x.length <= 30))].slice(0, 8);
+  return `page ${location.pathname.slice(0, 50)}; buttons: ${buttons.join(' / ') || 'none'}`;
 }
 function pageSent() { return /application (was )?sent|your application was sent|application submitted/i.test(document.body.innerText || ''); }
 function pageDiscard() {
@@ -61,10 +75,10 @@ async function applyOne(S, page, id, ctx) {
   if (!open) {   // LinkedIn's own apply address opens the same form when the button is not visible
     await S.goto(page, `https://www.linkedin.com/jobs/view/${id}/apply/?openSDUIApplyFlow=true`, 3500);
     for (let i = 0; i < 6 && !open; i++) { open = await S.eval(page, pageDialogOpen); if (!open) await sleep(2500); }
-    if (!open) return { status: 'stopped', why: 'the Easy Apply form did not open' };
+    if (!open) return { status: 'stopped', why: 'the Easy Apply form did not open (' + String(await S.eval(page, pageApplyDiag).catch(() => '')).slice(0, 200) + ')' };
   }
   return C.runSteps(S, page, {
-    A: ctx.A, dry: ctx.dry, resumeFile: ctx.resumeFile, root: '.jobs-easy-apply-modal, [role="dialog"]',
+    A: ctx.A, dry: ctx.dry, resumeFile: ctx.resumeFile, root: '.jobs-easy-apply-modal, .jobs-easy-apply-content, [role="dialog"]',
     confirm: p => S.eval(p, pageSent), discard: p => S.eval(p, pageDiscard),
   });
 }
@@ -108,4 +122,4 @@ async function pass(S, ctx) {
   }
   return r;
 }
-module.exports = { name: 'linkedin', host: HOST, applies: true, experimental: false, loginUrl: 'https://www.linkedin.com/login', pass, searchUrl, pageReadJob, pageJobIds, pageSent };
+module.exports = { name: 'linkedin', host: HOST, applies: true, experimental: false, loginUrl: 'https://www.linkedin.com/login', pass, searchUrl, pageReadJob, pageJobIds, pageSent, pageDialogOpen, pageApplyDiag };

@@ -11,7 +11,8 @@ const fillStep = inject(async function fillStep(arg) {
   const R = () => { const out = [document], walk = r => { for (const e of r.querySelectorAll('*')) if (e.shadowRoot) { out.push(e.shadowRoot); walk(e.shadowRoot); } }; walk(document); for (const f of document.querySelectorAll('iframe')) { try { if (f.contentDocument) { out.push(f.contentDocument); walk(f.contentDocument); } } catch { } } return out; };
   const QA = sel => R().flatMap(r => [...r.querySelectorAll(sel)]), vis = d => d.getClientRects().length > 0;
   const SUBMIT = new RegExp(BTN.submit || 'submit application|submit your application', 'i'), REVIEW = new RegExp(BTN.review || '^review', 'i'), NEXT = new RegExp(BTN.next || 'continue to next step|^next\\b| next$|^continue$', 'i');
-  const dlg = (ROOT && QA(ROOT).filter(vis).pop()) || QA('.jobs-easy-apply-modal, [role="dialog"], dialog').find(vis) || QA('form').find(vis);
+  const dlg = (ROOT && QA(ROOT).filter(vis).pop()) || QA('.jobs-easy-apply-modal, [role="dialog"], dialog').find(vis) || QA('form').find(vis)
+    || (/\/apply(\/|$)/.test(location.pathname) ? QA('main, [role="main"]').find(vis) : null);   // LinkedIn's newer apply page: a form with no <form> or dialog
   if (!dlg) return { error: `no application form on the page (${location.pathname.slice(0, 40)})` };
   // a real test or CAPTCHA, not the word "assessment" in a job description
   { const m = (dlg.innerText || '').match(/.{0,60}(captcha|are you a robot|(complete|take|attempt) (an? |the |this )?(online |technical |coding )?(assessment|test)|coding (test|challenge)|video interview|record (a|your) video).{0,60}/i);
