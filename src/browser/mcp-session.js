@@ -150,8 +150,21 @@ class McpSession {
   }
   async goto(page, url, wait = 3000) {
     await this.select(page);
-    await this.call('browser_navigate', { url });
-    page._url = url;
+    // net::ERR_ABORTED: the site started a navigation of its own (LinkedIn's job pages do, found by the real test on Windows,
+    // 25 Dec 2026). Try once more; if it aborts again, go on when the tab landed on the same site, which is where the site sent it.
+    for (let i = 0; ; i++) {
+      try { await this.call('browser_navigate', { url }); page._url = url; break; }
+      catch (e) {
+        if (!/ERR_ABORTED/.test(String(e && e.message))) throw e;
+        await sleep(2500);
+        if (i === 0) continue;
+        page._url = ''; await this.evalIn(page, function pageHref() { return location.href; }).catch(() => { });   // evalIn sets page._url
+        const href = page._url;
+        if (!href || hostOf(href) !== hostOf(url)) throw e;
+        this.notes.push(`${hostOf(url)}: the page moved on by itself (${String(href).slice(0, 120)})`);
+        break;
+      }
+    }
     await sleep(wait);
   }
   async evalIn(page, fn, arg) {

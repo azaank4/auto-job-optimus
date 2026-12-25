@@ -26,7 +26,9 @@ function pageRead() {
   const t = s => (s || '').replace(/\s+/g, ' ').trim(), q = s => document.querySelector(s), body = t(document.body.innerText);
   const own = q('#apply-button'), ext = q('#company-site-button');
   const applied = !!(own && /^applied$/i.test(t(own.innerText))) || /\byou have (already )?applied\b|already applied/i.test(body.slice(0, 4000));
-  return { title: t((q('h1') || {}).innerText), company: t((q('[class*="jd-header-comp-name"] a, [class*="comp-name"] a, [class*="jd-header-comp-name"]') || {}).innerText),
+  return { title: t((q('h1') || {}).innerText), company: t((q('[class*="jd-header-comp-name"] a, [class*="comp-name"] a, [class*="jd-header-comp-name"]') || {}).innerText)
+      // the header block also holds the rating and the review count ("Movate Technologies 3.0 3.3K Reviews", real test 25 Dec 2026)
+      .replace(/\s*(\d(\.\d)?\s*)?[\d.,]+\s*[KkMm]?\s*Reviews?\s*$/, '').trim(),
     place: t((q('[class*="location"] a, [class*="loc"] a') || {}).innerText), exp: t((q('[class*="exp"] span, [class*="exp"]') || {}).innerText).slice(0, 40),
     desc: t((q('[class*="job-desc"], [class*="JDC"], section[class*="job-desc"]') || {}).innerText || body).slice(0, 15000),
     own: !!own && !/^applied$/i.test(t(own.innerText)), external: !!ext && !own, applied,

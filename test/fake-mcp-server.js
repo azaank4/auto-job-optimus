@@ -53,6 +53,10 @@ function tool(name, a) {
     else if (a.action === 'close') { const i = a.index == null ? s.current : a.index; if (!s.tabs[i]) return { isError: true, text: '### Error\nTab ' + i + ' not found' }; s.tabs.splice(i, 1); s.current = Math.min(s.current, s.tabs.length - 1); }
     // FAKE_MCP_NEW_TABS: the format of @playwright/mcp 0.0.88 and later (the list under "### Result")
     text = process.env.FAKE_MCP_NEW_TABS ? tabsText(s).replace('### Open tabs', '### Result') : tabsText(s);
+  } else if (name === 'browser_navigate' && s.abortNav && a.url.includes(s.abortNav.match) && (s.abortNav.done = (s.abortNav.done || 0) + 1) <= s.abortNav.times) {
+    // the site starts its own navigation: the bridge reports ERR_ABORTED and the tab ends up at landUrl
+    log({ tool: name, url: a.url, tab: s.current, aborted: true }); s.tabs[s.current].url = s.abortNav.landUrl || a.url; save(s);
+    return { isError: true, text: '### Error\nError: browserBackend.callTool: net::ERR_ABORTED at ' + a.url };
   } else if (name === 'browser_navigate') { log({ tool: name, url: a.url, tab: s.current }); s.tabs[s.current].url = a.url; text = `### Page\n- Page URL: ${a.url}`; }
   else if (name === 'browser_evaluate') text = evaluate(s, a.function);
   else { log({ tool: name, args: a, tab: s.current }); text = '### Result\nDone'; }

@@ -119,6 +119,17 @@ async function ownTabsOnly() {
   assert.ok(touched.length > 3 && touched.every(i => i >= 2), 'no step ran in, selected or closed one of your tabs: ' + touched.join(','));
 }
 test('works only in new tabs of its own (and their pop-ups) and closes only those', ownTabsOnly);
+test('a navigation the site aborts (net::ERR_ABORTED): tried again, then accepted on the same site, refused elsewhere', async () => {
+  const f = fake({ abortNav: { match: '/jobs/view/1/', times: 2, landUrl: 'https://jobs.example.com/jobs/view/1/?ref=x' } });
+  const S = await openSession(settings());
+  const page = await S.tab(/(^|\.)jobs\.example\.com$/);
+  await S.goto(page, 'https://jobs.example.com/jobs/view/1/', 0);
+  assert.strictEqual(f.log().filter(x => x.aborted).length, 2, 'tried twice');
+  assert.ok(S.notes.some(n => /moved on by itself/.test(n)));
+  const st = f.state(); st.abortNav = { match: '/jobs/view/2/', times: 2, landUrl: 'https://elsewhere.example.org/' }; fs.writeFileSync(process.env.FAKE_MCP_STATE, JSON.stringify(st));
+  await assert.rejects(S.goto(page, 'https://jobs.example.com/jobs/view/2/', 0), /ERR_ABORTED/);
+  await S.close();
+});
 // @playwright/mcp 0.0.88 (Dec 2026) prints the tab list under "### Result" and no longer after other steps: found by the real test on Windows
 test('the same with the newer bridge format (tab list under "### Result")', async () => {
   process.env.FAKE_MCP_NEW_TABS = '1';
