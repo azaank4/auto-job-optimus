@@ -192,6 +192,19 @@ test('the shared step loop of the built-in sites (LinkedIn, Indeed) runs on MCP:
   } finally { await S.close(); }
 });
 
+test('LinkedIn search: a result list that arrives late is read again (real test on Windows, 25 Dec 2026: "0 jobs")', { timeout: 60000 }, async () => {
+  const li = require('../src/sites/linkedin'), A = config.toAnswers(Q());
+  const f = fake({ pages: { pageJobIds: { seq: [{ ids: [], signedOut: false, none: false }, { ids: ['4505223795'], signedOut: false, none: false }] },
+    pageReadJob: { title: 'AI Engineer', company: 'Acme', applied: true } } });
+  const S = await openSession(settings());
+  try {
+    const r = await li.pass(S, { A, dry: true, max: 1, deadline: Date.now() + 50000, prefs: { search_keywords: ['ai engineer'], search_location: 'India' } });
+    assert.ok(r.notes.includes('search "ai engineer": 1 jobs'), JSON.stringify(r.notes));
+    assert.strictEqual(f.log().filter(x => x.fn === 'pageJobIds').length, 2, 'read twice');
+    assert.strictEqual(r.skipped['applied before'], 1, 'the job found was looked at');
+  } finally { await S.close(); }
+});
+
 test('your own JS adapter: page.fill, page.click and page.setInputFiles work on the MCP backend', async () => {
   const f = fake({ pages: {} });
   const resume = path.join(HOME, 'Robin-Sample-resume.txt'); fs.writeFileSync(resume, 'Robin Sample resume');

@@ -19,7 +19,8 @@ function pageJobIds() {
   for (const el of document.querySelectorAll('[data-job-id],[data-occludable-job-id]')) { const v = el.getAttribute('data-job-id') || el.getAttribute('data-occludable-job-id'); if (/^\d{6,}$/.test(v || '')) ids.add(v); }
   for (const m of document.documentElement.innerHTML.matchAll(/(?:\/jobs\/view\/|jobPosting:|currentJobId=)(\d{8,})/g)) ids.add(m[1]);
   const signedOut = /^(login|sign in)\b/i.test(document.title) || (!document.querySelector('#global-nav, .global-nav') && !!document.querySelector('a[href*="/login"]'));
-  return { ids: [...ids].slice(0, 40), signedOut };
+  const none = /no matching jobs found|no jobs found|try a different search/i.test((document.body || {}).innerText || '');
+  return { ids: [...ids].slice(0, 40), signedOut, none };
 }
 function pageReadJob() {
   const t = s => (s || '').replace(/\s+/g, ' ').trim(), q = sel => document.querySelector(sel);
@@ -97,7 +98,10 @@ async function pass(S, ctx) {
   for (const kw of kws) {
     if (left() <= 0 || Date.now() > ctx.deadline) break;
     await S.goto(page, searchUrl(kw, prefs.search_location), 4000);
-    const s = await S.eval(page, pageJobIds);
+    // the result list arrives a few seconds after the page (real test on Windows, 25 Dec 2026: read too early, "0 jobs"):
+    // read again every 3 s, up to about 20 s, until there are jobs, LinkedIn says there are none, or it is signed out
+    let s = await S.eval(page, pageJobIds);
+    for (let i = 0; i < 6 && !s.ids.length && !s.none && !s.signedOut; i++) { await sleep(3000); s = await S.eval(page, pageJobIds); }
     if (s.signedOut) { r.needsYou.push({ title: '', company: '', url: 'https://www.linkedin.com/login', why: 'LinkedIn looks signed out in the agent profile: run `autoapply login linkedin`' }); break; }
     r.notes.push(`search "${kw}": ${s.ids.length} jobs`);
     for (const id of s.ids) if (await tryId(id) === 'stop') return r;
