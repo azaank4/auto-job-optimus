@@ -62,7 +62,9 @@ test('profile: created with a marker, verified, wrong ones refused', () => {
   assert.throws(() => profile.create(path.join(os.homedir(), '.config', 'google-chrome', 'Default')), /everyday browser profile/);
 });
 
-test('profile: refused while another browser holds it; a stale lock is ignored', { skip: process.platform === 'win32' }, () => {
+// one test on every system: Linux and macOS lock with a symlink, Windows with a file held open (winLock below)
+test('profile: refused while another browser holds it; a stale lock is ignored', { timeout: 60000 }, async () => {
+  if (process.platform === 'win32') return winLock();
   const dir = path.join(HOME, 'browser-profile');
   fs.symlinkSync(`${os.hostname()}-${process.pid}`, path.join(dir, 'SingletonLock'));
   assert.throws(() => profile.verify(dir), /already open/);
@@ -71,6 +73,22 @@ test('profile: refused while another browser holds it; a stale lock is ignored',
   assert.ok(profile.verify(dir).id);
   fs.unlinkSync(path.join(dir, 'SingletonLock'));
 });
+
+// Windows: the running browser holds "lockfile" open without sharing; a leftover one (a crashed browser) can be removed
+async function winLock() {
+  const dir = path.join(HOME, 'browser-profile'), lf = path.join(dir, 'lockfile');
+  fs.writeFileSync(lf, '');
+  assert.ok(profile.verify(dir).id, 'a leftover lockfile is not a lock');
+  assert.ok(!fs.existsSync(lf), 'and it is removed');
+  fs.writeFileSync(lf, '');
+  const ps = require('child_process').spawn('powershell.exe', ['-NoProfile', '-Command',
+    `$f = [System.IO.File]::Open('${lf.replace(/'/g, "''")}', 'Open', 'ReadWrite', 'None'); 'held'; Start-Sleep 30; $f.Close()`], { windowsHide: true });
+  try {
+    await new Promise((ok, no) => { ps.stdout.on('data', d => { if (/held/.test(d)) ok(); }); ps.on('exit', c => no(Error('powershell exited ' + c))); });
+    assert.throws(() => profile.verify(dir), /already open/);
+  } finally { ps.kill(); await new Promise(r => ps.on('exit', r)); }
+  try { fs.unlinkSync(lf); } catch { }
+}
 
 test('rules: title words, exclusions and years asked', () => {
   const prefs = { title_must_match: ['engineer', 'developer'], title_exclude: ['senior', 'lead'], max_years_required: 4 };

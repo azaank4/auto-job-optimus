@@ -103,7 +103,7 @@ test('Chrome profile settings: a path, a missing folder or a profile without the
   assert.deepStrictEqual(chromeProfile.checkConfig({ profile: 'Profile 2', user_data_dir: udd }), { profile: 'Profile 2', name: 'Job hunt' });
 });
 
-test('works only in new tabs of its own (and their pop-ups) and closes only those', async () => {
+async function ownTabsOnly() {
   const user = [{ url: 'https://mail.example.com/inbox', title: 'Mail' }, { url: 'https://news.example.com/', title: 'News' }];
   const f = fake({ tabs: user, current: 1, pages: { pageClick: true }, popupOn: { fn: 'pageClick', url: 'https://apply.example.com/form' } });
   const S = await openSession(settings());
@@ -117,6 +117,12 @@ test('works only in new tabs of its own (and their pop-ups) and closes only thos
   assert.deepStrictEqual(f.state().tabs.map(t => t.url), user.map(t => t.url), 'your tabs are all still open');
   const touched = f.log().filter(x => x.tool && (x.tab != null || x.index != null)).map(x => x.index != null ? x.index : x.tab);
   assert.ok(touched.length > 3 && touched.every(i => i >= 2), 'no step ran in, selected or closed one of your tabs: ' + touched.join(','));
+}
+test('works only in new tabs of its own (and their pop-ups) and closes only those', ownTabsOnly);
+// @playwright/mcp 0.0.88 (Dec 2026) prints the tab list under "### Result" and no longer after other steps: found by the real test on Windows
+test('the same with the newer bridge format (tab list under "### Result")', async () => {
+  process.env.FAKE_MCP_NEW_TABS = '1';
+  try { await ownTabsOnly(); } finally { delete process.env.FAKE_MCP_NEW_TABS; }
 });
 
 test('a tab that no longer shows our page is left open', async () => {
@@ -200,6 +206,9 @@ test('your own JS adapter: page.fill, page.click and page.setInputFiles work on 
 });
 
 test('reply parsing: the real tab list format and every result format', () => {
+  assert.deepStrictEqual(parseTabs('### Result\n- 0: [](about:blank)\n- 1: (current) [Jobs](https://jobs.example.com/)', { fromResult: true }),
+    [{ index: 0, current: false, title: '', url: 'about:blank' }, { index: 1, current: true, title: 'Jobs', url: 'https://jobs.example.com/' }]);
+  assert.deepStrictEqual(parseTabs('### Result\n- 0: (current) [x](https://a.example.com/)'), [], 'a page step whose result looks like a list is not a tab list');
   assert.deepStrictEqual(parseTabs('### Open tabs\n- 0: [Inbox (3)](https://mail.example.com/)\n- 1: (current) [Jobs [new]](https://jobs.example.com/a?b=1) [crashed]\n### Page'),
     [{ index: 0, current: false, title: 'Inbox (3)', url: 'https://mail.example.com/' }, { index: 1, current: true, title: 'Jobs [new]', url: 'https://jobs.example.com/a?b=1' }]);
   const b = Buffer.from(JSON.stringify({ r: { ok: 'é' }, href: 'https://x.example.com/' })).toString('base64');

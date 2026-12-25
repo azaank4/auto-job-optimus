@@ -89,7 +89,7 @@ class McpSession {
       const tools = (await this.client.listTools()).map(t => t.name), miss = NEEDED.filter(n => !tools.includes(n));
       if (miss.length) throw Error(`the browser bridge has no ${miss.join(', ')} tool: update it (it is started as ${command} ${args.slice(0, 3).join(' ')})`);
       // client.call, not this.call: this.call syncs every reply, and a sync before the first one would adopt the user's tabs as ours
-      this.sync(parseTabs(await this.client.call('browser_tabs', { action: 'list' })), true);
+      this.sync(parseTabs(await this.client.call('browser_tabs', { action: 'list' }), { fromResult: true }), true);
       await this.checkProfile();
     } catch (e) { await this.close(); throw e; }
     return this;
@@ -107,7 +107,7 @@ class McpSession {
   async call(name, args, timeoutMs) {
     if (!this.client) throw Error('the browser bridge is closed');
     const text = await this.client.call(name, args, timeoutMs);
-    const tabs = parseTabs(text); if (tabs.length) this.sync(tabs);
+    const tabs = parseTabs(text, { fromResult: name === 'browser_tabs' }); if (tabs.length) this.sync(tabs);
     return text;
   }
   // keeps our tabs' positions in step with the bridge's tab list. At connect, the bridge's own new blank tab is ours; any other tab
@@ -171,7 +171,7 @@ class McpSession {
   // closes one of OUR tabs, after checking the tab at that position still shows our page; anything else is left alone
   async closeTab(page) {
     if (!this.client || !this.owned.includes(page) || page.closed) return false;
-    const tabs = parseTabs(await this.client.call('browser_tabs', { action: 'list' })); this.sync(tabs);
+    const tabs = parseTabs(await this.client.call('browser_tabs', { action: 'list' }), { fromResult: true }); this.sync(tabs);
     const t = tabs[page.index];
     if (page.closed || !t || !(t.url === page._url || hostOf(t.url) === hostOf(page._url))) { this.notes.push(`left tab ${page.index} open: it no longer shows the tool's page`); return false; }
     await this.client.call('browser_tabs', { action: 'close', index: page.index });

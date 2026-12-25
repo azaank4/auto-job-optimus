@@ -51,11 +51,12 @@ function tool(name, a) {
     if (a.action === 'new') { s.tabs.push({ url: 'about:blank', title: '' }); s.current = s.tabs.length - 1; }
     else if (a.action === 'select') { if (!s.tabs[a.index]) return { isError: true, text: '### Error\nTab ' + a.index + ' not found' }; s.current = a.index; }
     else if (a.action === 'close') { const i = a.index == null ? s.current : a.index; if (!s.tabs[i]) return { isError: true, text: '### Error\nTab ' + i + ' not found' }; s.tabs.splice(i, 1); s.current = Math.min(s.current, s.tabs.length - 1); }
-    text = tabsText(s);
+    // FAKE_MCP_NEW_TABS: the format of @playwright/mcp 0.0.88 and later (the list under "### Result")
+    text = process.env.FAKE_MCP_NEW_TABS ? tabsText(s).replace('### Open tabs', '### Result') : tabsText(s);
   } else if (name === 'browser_navigate') { log({ tool: name, url: a.url, tab: s.current }); s.tabs[s.current].url = a.url; text = `### Page\n- Page URL: ${a.url}`; }
   else if (name === 'browser_evaluate') text = evaluate(s, a.function);
   else { log({ tool: name, args: a, tab: s.current }); text = '### Result\nDone'; }
-  if (s.tabs.length !== (s.lastCount == null ? s.tabs.length : s.lastCount) && name !== 'browser_tabs') text += '\n' + tabsText(s);
+  if (s.tabs.length !== (s.lastCount == null ? s.tabs.length : s.lastCount) && name !== 'browser_tabs' && !process.env.FAKE_MCP_NEW_TABS) text += '\n' + tabsText(s);
   s.lastCount = s.tabs.length;
   save(s);
   return { text };

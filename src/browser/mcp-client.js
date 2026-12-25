@@ -93,9 +93,10 @@ function section(text, title) {
   const out = []; for (const l of lines.slice(i + 1)) { if (/^### /.test(l)) break; out.push(l); }
   return out.join('\n').trim();
 }
-/** "- 0: (current) [Title](url)" lines of the "Open tabs" section -> [{ index, current, title, url }] */
-function parseTabs(text) {
-  const body = section(text, 'Open tabs') || '', out = [];
+/** "- 0: (current) [Title](url)" lines of the "Open tabs" section -> [{ index, current, title, url }]. The bridge's answer to
+ * browser_tabs itself (`fromResult`): since @playwright/mcp 0.0.88 (Dec 2026) the list comes under "### Result" instead */
+function parseTabs(text, { fromResult = false } = {}) {
+  const body = section(text, 'Open tabs') || (fromResult ? section(text, 'Result') : '') || '', out = [];
   for (const l of body.split('\n')) {
     const m = l.match(/^- (\d+):( \(current\))? \[(.*)\]\((\S*)\)/);   // a URL has no spaces; "[crashed]" etc. may follow
     if (m) out.push({ index: +m[1], current: !!m[2], title: m[3], url: m[4] });
