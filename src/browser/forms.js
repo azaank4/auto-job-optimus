@@ -76,10 +76,11 @@ const fillStep = inject(async function fillStep(arg) {
     // from the radio's own label, its value, or the text right next to it
     if (!pick) { const yn = answer(q.replace(/\s*\*?\s*yes\s+no\s*$/i, ''), 'yesno');
       if (yn === 'YES' || yn === 'NO') { const want = yn === 'YES' ? /^(yes|true|y)$/i : /^(no|false|n)$/i;
-        const word = r => [lab(r), r.value, r.getAttribute('aria-label'), t((r.nextSibling && r.nextSibling.textContent) || ''), t((r.parentElement && r.parentElement.innerText) || '')].map(x => t(x || '').replace(/\s*\*$/, ''));
+        // LinkedIn (25 Dec 2026): each radio's label holds the whole question and then the option ("This is a contractual position ... Yes")
+        const word = r => [lab(r), (t(lab(r)).match(/([a-z]+)\W*$/i) || [])[1], r.value, r.getAttribute('aria-label'), t((r.nextSibling && r.nextSibling.textContent) || ''), t((r.parentElement && r.parentElement.innerText) || '')].map(x => t(x || '').replace(/\s*\*$/, ''));
         pick = radios.find(r => word(r).some(x => want.test(x))) || null; } }
     if (!pick) { miss(q || opts.join(' / '), 'yesno');   // what the options looked like, so an unread kind of Yes/No can be fixed without a guess
-      asked[asked.length - 1].options = radios.slice(0, 4).map(r => ({ label: lab(r).slice(0, 30), value: String(r.value || '').slice(0, 30), next: t((r.nextSibling && r.nextSibling.textContent) || '').slice(0, 30),
+      asked[asked.length - 1].options = radios.slice(0, 4).map(r => ({ label: lab(r).slice(0, 30), labelEnd: lab(r).slice(-20), value: String(r.value || '').slice(0, 30), next: t((r.nextSibling && r.nextSibling.textContent) || '').slice(0, 30),
         parent: t((r.parentElement && r.parentElement.innerText) || '').slice(0, 40), id: !!r.id, labelled: r.getAttribute('aria-labelledby') ? t(byIds(r.getAttribute('aria-labelledby'))).slice(0, 30) : '' }));
       continue; }
     ((pick.id && root.querySelector(`label[for="${CSS.escape(pick.id)}"]`)) || pick).click(); filled.push({ q: q.slice(0, 100), a: lab(pick).slice(0, 30) });
