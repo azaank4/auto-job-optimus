@@ -12,12 +12,12 @@ answers and your resume**. It never invents an answer: a question it cannot answ
 > **New here, or never used a terminal? Start with [docs/START-HERE.md](docs/START-HERE.md):** double-click one Start file for your
 > system (Windows, macOS, Linux) and answer simple questions on a page in your browser.
 
-> **Status: early release (0.1.0).** Everything is tested offline (fake servers and local fake pages), but these parts have
-> **not been tried on real sites or accounts yet**:
-> - the job sites: LinkedIn, Naukri, Indeed, Hirist, Foundit, and your own YAML/JavaScript site adapters on a real career page
-> - your Chrome through the real Playwright extension
+> **Status: early release (0.1.0).** Not only fake tests: on 25-26 Dec 2026 it ran on a real Windows PC with a real Chrome
+> profile, from a fresh download to practice runs on the live LinkedIn and Naukri sites (details under [Tested on a real PC](#tested-on-a-real-pc)).
+> Not tried on real sites or accounts yet:
+> - Indeed, Hirist, Foundit, and your own YAML/JavaScript site adapters on a real career page
 > - real email accounts: Gmail API, SMTP sending, IMAP reading
-> - a real LLM endpoint (FreeLLMAPI or another) for open answers
+> - a cloud LLM endpoint (the real runs used a local model through Ollama)
 > - the Start files and the background switch on real Windows, macOS and Linux desktops; desktop and Telegram notifications
 >
 > Details per part: [SCOPE.md](SCOPE.md). Changes: [CHANGELOG.md](CHANGELOG.md). Security: [SECURITY.md](SECURITY.md).
@@ -157,18 +157,33 @@ filler and the YAML adapter on local fake application forms, and the setup page 
 settings, live mode only with the typed confirmation, secrets never in replies or the log, the background switch with stubbed OS
 commands, the launchers' network use). How to add tests: [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Tested on a real PC
+
+Besides `npm test`, the LinkedIn and Naukri code was run on a real Windows PC (Node 24, the owner's own Chrome
+through the Playwright extension, a local Ollama model for open answers), always in dry-run mode, so nothing was ever submitted.
+Each run starts from a fresh `git clone`: `npm ci`, the full test suite (87 of 87 pass, none skipped), the Windows start file,
+the setup page, `doctor`, then a practice pass on each site.
+
+- **Naukri:** finds jobs, skips titles outside your roles, fills a real application as a practice run and records it.
+- **LinkedIn:** finds Easy Apply jobs, opens and fills the form (contact details, resume, screening questions); a question
+  your answers do not cover goes to your needs-you list instead of a guess. A job whose form does not open is put on that
+  list too. Still open: one fix for Yes/No questions shown as plain buttons has passed the tests but not yet met a real form.
+
+These real runs found problems that the fake tests could not show, all fixed and now covered by tests: a newer browser-tab
+format, a page that moved on by itself, ratings stuck to company names, a search read too early, forms drawn in new ways.
+
 ## Status
 
 | Part | State |
 |---|---|
 | Questionnaire, matcher, open answers with code check, follow-ups, needs-you, caps, lock, profile check, outbox, scheduler files | working, tested |
-| LinkedIn Easy Apply, Naukri | ported from a working private tool; selectors change often, so expect fixes |
+| LinkedIn Easy Apply, Naukri | ported from a working private tool; practice runs on the real sites from a Windows PC (above); selectors change often, so expect fixes |
 | Indeed, Hirist | experimental |
 | Foundit | experimental, read-only |
 | Gmail API (send, optional read), SMTP (send) | implemented; test with your own account in approve mode first |
 | IMAP reading with an app password (optional, off by default, read-only) | implemented, tested against a local fake IMAP server; check with `autoapply doctor` |
-| Your Chrome through Playwright MCP (default browser) | implemented, tested against a fake MCP server; **not yet tried with the real extension** |
-| Start launchers, setup and status page, background on/off from the page | implemented, the page tested offline; **the launchers and the background switch not yet tried on real Windows, macOS and Linux desktops** |
+| Your Chrome through Playwright MCP (default browser) | tested against a fake MCP server and with the real extension in Chrome on Windows |
+| Start launchers, setup and status page, background on/off from the page | the page tested offline; the Windows start file and the page started on a real Windows PC; **macOS and Linux launchers and the background switch not yet tried on real desktops** |
 | Your own platforms (YAML or JavaScript adapters) | tested offline on local fake forms; **no real career site tried yet** |
 
 More detail and the open decisions: [SCOPE.md](SCOPE.md).
