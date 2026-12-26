@@ -57,8 +57,12 @@ function pageDialogOpen() {
 // what the page showed when the form did not open: for the "needs you" note, so the next fix does not need a guess
 function pageApplyDiag() {
   const t = s => (s || '').replace(/\s+/g, ' ').trim(), vis = d => d.getClientRects().length > 0;
-  const buttons = [...new Set([...document.querySelectorAll('button, a[role="button"]')].filter(vis).map(b => t(b.innerText)).filter(x => x && x.length <= 30))].slice(0, 8);
-  return `page ${location.pathname.slice(0, 50)}; buttons: ${buttons.join(' / ') || 'none'}`;
+  // the site's own navigation (skip links, top bar) says nothing about the job: leave it out
+  const nav = b => b.closest('header, nav, footer, [role="navigation"], [role="banner"]') || /^skip to /i.test(t(b.innerText));
+  const buttons = [...new Set([...document.querySelectorAll('button, a[role="button"]')].filter(b => vis(b) && !nav(b)).map(b => t(b.innerText)).filter(x => x && x.length <= 30))].slice(0, 8);
+  // a job that is closed or already applied to shows it in plain text
+  const state = (t(document.body.innerText).match(/no longer accepting applications|applied \d+ \w+ ago|application submitted|job is closed/i) || [])[0];
+  return `page ${location.pathname.slice(0, 50)}; ${state ? 'page says: ' + state + '; ' : ''}buttons: ${buttons.join(' / ') || 'none'}`;
 }
 function pageSent() { return /application (was )?sent|your application was sent|application submitted/i.test(document.body.innerText || ''); }
 function pageDiscard() {

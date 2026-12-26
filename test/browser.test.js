@@ -119,12 +119,15 @@ test('LinkedIn: the form is seen in a shadow root and as a plain form on the /ap
     const pages = {
       'https://www.linkedin.com/jobs/view/1/': '<h1>AI Engineer</h1><button>Easy Apply</button><button>Save</button>',
       'https://www.linkedin.com/jobs/view/2/': '<div id="host"></div><script>const r = host.attachShadow({ mode: "open" }); r.innerHTML = \'<div role="dialog"><h3>Apply to Acme</h3><input><button>Next</button></div>\';</script>',
+      'https://www.linkedin.com/jobs/view/4/': '<header><button>Skip to search</button><nav><button>Home</button><button>Messaging</button></nav></header><h1>AI Engineer</h1><p>No longer accepting applications</p><button>Save</button>',
       'https://www.linkedin.com/jobs/view/3/apply/?openSDUIApplyFlow=true': '<main><h2>Contact info</h2><label>Phone<input></label><button aria-label="Continue to next step">Next</button></main>',
     };
     await page.route('https://www.linkedin.com/**', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body>' + (pages[r.request().url()] || '') + '</body></html>' }));
     const seen = async url => { await page.goto(url); return page.evaluate(li.pageDialogOpen); };
     assert.strictEqual(await seen('https://www.linkedin.com/jobs/view/1/'), false, 'a job page is not a form');
     assert.match(await page.evaluate(li.pageApplyDiag), /buttons: Easy Apply \/ Save/);
+    await page.goto('https://www.linkedin.com/jobs/view/4/');
+    assert.match(await page.evaluate(li.pageApplyDiag), /page says: No longer accepting applications; buttons: Save$/, 'a closed job: its state, and no navigation buttons');
     assert.strictEqual(await seen('https://www.linkedin.com/jobs/view/2/'), true, 'a dialog in a shadow root');
     assert.strictEqual(await seen('https://www.linkedin.com/jobs/view/3/apply/?openSDUIApplyFlow=true'), true, 'a plain form on the apply page');
   } finally { await b.close(); }
