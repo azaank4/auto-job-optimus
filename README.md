@@ -1,6 +1,6 @@
 # auto-job-optimus
 
-<a href="docs/demo.mp4"><img src="docs/demo-preview.gif" alt="Demo: install, set up and a practice run, sped up. Click for the full video." width="800"></a>
+https://github.com/user-attachments/assets/e54a7a87-2c3a-4feb-a78d-0b14ac0f3e53
 
 *Demo, sped up: install, set up, and a practice run. [Watch the full 78-second video](docs/demo.mp4). The career site and AI service in it are local test stand-ins, and the person is invented.*
 
