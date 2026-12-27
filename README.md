@@ -2,7 +2,7 @@
 
 https://github.com/user-attachments/assets/e54a7a87-2c3a-4feb-a78d-0b14ac0f3e53
 
-*Demo, sped up: install, set up, and a practice run. [Watch the full 78-second video](docs/demo.mp4). The career site and AI service in it are local test stand-ins, and the person is invented.*
+*Demo (78 s): install, set up, and a practice run. The career site and AI service in it are local test stand-ins, and the person is invented.*
 
 A self-hosted job application agent that runs **in the background on your own machine**, on **free LLMs** (any OpenAI-compatible
 endpoint; built for [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi)), and fills job portal forms **only from your own
